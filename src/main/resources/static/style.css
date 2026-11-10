@@ -3241,6 +3241,103 @@ body[data-tema="laranja"] .apoio-mais {
   gap: 8px;
 }
 
+/* Fluxo temático da conversão: setas laranjas na divisão e roxas na multiplicação. */
+
+.fracao-rascunho-com-setas .fracao-rascunho-contas {
+  gap: 12px;
+}
+
+.fracao-rascunho-fluxo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 18px;
+}
+
+.fracao-fluxo-grupo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.fracao-fluxo-fonte {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.fracao-fluxo-fonte-rotulo {
+  text-transform: lowercase;
+}
+
+.fracao-fluxo-fonte-valor {
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-size: 0.98rem;
+  line-height: 1;
+}
+
+.fracao-fluxo-fonte-laranja {
+  border-color: #fb923c;
+  background: #fff1e6;
+  color: #9a3412;
+}
+
+.fracao-fluxo-fonte-roxa {
+  border-color: #c084fc;
+  background: #f6edff;
+  color: #6b21a8;
+}
+
+.fracao-fluxo-seta {
+  position: relative;
+  display: inline-block;
+  width: 12px;
+  height: 20px;
+  color: #f97316;
+}
+
+.fracao-fluxo-seta::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 999px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.fracao-fluxo-seta::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid currentColor;
+  transform: translateX(-50%);
+}
+
+.fracao-fluxo-seta-laranja {
+  color: #f97316;
+}
+
+.fracao-fluxo-seta-roxa {
+  color: #a855f7;
+}
+
 .fracao-rascunho-termo {
   color: #334155;
   font-family: 'Fredoka', 'Nunito', sans-serif;
@@ -3657,6 +3754,23 @@ body[data-tema="laranja"] .apoio-mais {
   color: #5c4200;
   box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.28);
   animation: fracao-mmc-pulsar 0.8s ease-in-out 2;
+}
+
+.fracao-mmc-resultado-comum.fracao-mmc-limpo {
+  justify-items: center;
+  text-align: center;
+}
+
+.fracao-mmc-limpo .fracao-comum-controles {
+  justify-content: center;
+}
+
+.fracao-mmc-limpo .fracao-campo-comum {
+  width: clamp(74px, 16vw, 104px);
+  text-align: center;
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-size: clamp(1.25rem, 3vw, 1.55rem);
+  font-weight: 800;
 }
 
 .fracao-mmc-injetado {

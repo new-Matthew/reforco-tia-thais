@@ -5318,11 +5318,103 @@ function criarCampoConversaoFracaoMedia(fracao, campo, rotulo) {
   return input;
 }
 
+const TEMAS_SETAS_CONVERSAO_FRACAO = {
+  divisao: 'laranja',
+  multiplicacao: 'roxa',
+};
+
+function formatarValorFluxoConversaoFracao(valor) {
+  if (valor === null || valor === undefined || valor === '') {
+    return '?';
+  }
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? String(Math.trunc(numero)) : '?';
+}
+
+/*
+- Descreve o fluxo visual da conversão: de onde vêm os números da divisão
+- (MMC e denominador) e da multiplicação (resultado da divisão e numerador).
+ */
+function descreverFluxoConversaoFracao(dados = {}) {
+  return {
+    divisao: {
+      tema: TEMAS_SETAS_CONVERSAO_FRACAO.divisao,
+      fontes: [
+        {
+          chave: 'mmc',
+          rotulo: 'MMC',
+          valor: formatarValorFluxoConversaoFracao(dados.comum),
+        },
+        {
+          chave: 'denominador',
+          rotulo: 'denominador',
+          valor: formatarValorFluxoConversaoFracao(dados.denominador),
+        },
+      ],
+    },
+    multiplicacao: {
+      tema: TEMAS_SETAS_CONVERSAO_FRACAO.multiplicacao,
+      fontes: [
+        {
+          chave: 'resultado',
+          rotulo: 'resultado',
+          valor: formatarValorFluxoConversaoFracao(dados.resultado),
+        },
+        {
+          chave: 'numerador',
+          rotulo: 'numerador',
+          valor: formatarValorFluxoConversaoFracao(dados.numerador),
+        },
+      ],
+    },
+  };
+}
+
+function criarSetaFluxoConversaoFracao(tema, rotulo) {
+  const seta = document.createElement('span');
+  seta.className = 'fracao-fluxo-seta fracao-fluxo-seta-' + tema;
+  seta.setAttribute('aria-hidden', 'true');
+  seta.setAttribute('title', rotulo || '');
+  return seta;
+}
+
+function criarFonteFluxoConversaoFracao(fonte, tema) {
+  const elemento = document.createElement('span');
+  elemento.className = 'fracao-fluxo-fonte fracao-fluxo-fonte-' + tema;
+  const rotulo = document.createElement('span');
+  rotulo.className = 'fracao-fluxo-fonte-rotulo';
+  rotulo.textContent = fonte.rotulo;
+  const valor = document.createElement('strong');
+  valor.className = 'fracao-fluxo-fonte-valor';
+  valor.textContent = fonte.valor;
+  elemento.append(rotulo, valor);
+  return { elemento, valor };
+}
+
+function criarFluxoConversaoFracao(descricao) {
+  const fluxo = document.createElement('div');
+  fluxo.className = 'fracao-rascunho-fluxo fracao-rascunho-fluxo-' + descricao.tema;
+  fluxo.setAttribute('aria-hidden', 'true');
+  const fontes = {};
+  descricao.fontes.forEach((fonte) => {
+    const grupo = document.createElement('span');
+    grupo.className = 'fracao-fluxo-grupo';
+    const criada = criarFonteFluxoConversaoFracao(fonte, descricao.tema);
+    fontes[fonte.chave] = criada;
+    grupo.append(
+      criada.elemento,
+      criarSetaFluxoConversaoFracao(descricao.tema, fonte.rotulo),
+    );
+    fluxo.appendChild(grupo);
+  });
+  return { elemento: fluxo, fontes };
+}
+
 /*
 - Desenha o rascunho de uma fração como no caderno:
 - MMC ÷ denominador = fator e fator × numerador = novo numerador.
  */
-function criarRascunhoConversaoFracao(dados) {
+function criarRascunhoConversaoFracao(dados, opcoes = {}) {
   const {
     fracao,
     numerador,
@@ -5331,6 +5423,7 @@ function criarRascunhoConversaoFracao(dados) {
     fator,
     numeradorEquivalente,
   } = dados;
+  const comSetas = Boolean(opcoes.comSetas);
 
   const cartao = document.createElement('div');
   cartao.className = 'fracao-rascunho';
@@ -5404,7 +5497,28 @@ function criarRascunhoConversaoFracao(dados) {
     ),
   );
 
-  contas.append(linhaDivisao, linhaMultiplicacao, status);
+  let fonteResultado = null;
+  if (comSetas) {
+    const descricao = descreverFluxoConversaoFracao({
+      comum,
+      denominador,
+      numerador,
+      resultado: null,
+    });
+    const fluxoDivisao = criarFluxoConversaoFracao(descricao.divisao);
+    const fluxoMultiplicacao = criarFluxoConversaoFracao(descricao.multiplicacao);
+    fonteResultado = fluxoMultiplicacao.fontes.resultado?.valor ?? null;
+    cartao.classList.add('fracao-rascunho-com-setas');
+    contas.append(
+      fluxoDivisao.elemento,
+      linhaDivisao,
+      fluxoMultiplicacao.elemento,
+      linhaMultiplicacao,
+      status,
+    );
+  } else {
+    contas.append(linhaDivisao, linhaMultiplicacao, status);
+  }
   cartao.append(titulo, original, contas, resultado);
 
   return {
@@ -5412,6 +5526,7 @@ function criarRascunhoConversaoFracao(dados) {
     campoFator,
     campoNumerador,
     espelho,
+    fonteResultado,
     status,
     resultado,
   };
@@ -5884,11 +5999,11 @@ function renderFracaoDificil(estado, el) {
   });
 
   const blocoComum = document.createElement('div');
-  blocoComum.className = 'fracao-comum fracao-mmc fracao-mmc-resultado-comum';
+  blocoComum.className = 'fracao-comum fracao-mmc fracao-mmc-resultado-comum fracao-mmc-limpo';
   const rotuloComum = document.createElement('label');
   rotuloComum.className = 'fracao-comum-rotulo';
   rotuloComum.htmlFor = 'fracao-campo-comum';
-  rotuloComum.textContent = 'MMC encontrado (denominador comum)';
+  rotuloComum.textContent = 'MMC encontrado';
   const controlesComum = document.createElement('div');
   controlesComum.className = 'fracao-comum-controles';
   const campoComum = document.createElement('input');
@@ -5902,15 +6017,7 @@ function renderFracaoDificil(estado, el) {
   campoComum.tabIndex = -1;
   campoComum.setAttribute('aria-label', 'Denominador comum da soma');
   campoComum.setAttribute('placeholder', '?');
-  const barraComum = document.createElement('div');
-  barraComum.className = 'fracao-comum-barra';
-  barraComum.appendChild(criarBarraFracao(
-    0,
-    parcelas.reduce((maior, parcela) => Math.max(maior, parcela.denominador), 1),
-    'fracao-barra-comum',
-    'Barra de fatias do denominador comum',
-  ));
-  controlesComum.append(campoComum, barraComum);
+  controlesComum.append(campoComum);
   blocoComum.append(rotuloComum, controlesComum);
 
   const blocoFatoracao = document.createElement('div');
@@ -5966,7 +6073,7 @@ function renderFracaoDificil(estado, el) {
         comum: equivalentes.denominadorComum,
         fator: equivalentes[chaveFator],
         numeradorEquivalente: equivalentes[chaveNumerador],
-      });
+      }, { comSetas: true });
       dadosConversoes[chave] = rascunho;
       conversoes.appendChild(rascunho.elemento);
     });
@@ -6120,7 +6227,6 @@ function renderFracaoDificil(estado, el) {
       campoComum,
       lousa,
       paineis: [painel1, painel2, painel3, painel4].filter(Boolean),
-      barraComum,
       conversoes: dadosConversoes,
       parcelas,
       equivalentes,
@@ -6331,9 +6437,11 @@ function atualizarEtapasFracaoDificil(estado, el, dados) {
     const denominadorOriginal = parcela ? parcela.denominador : 1;
     conversao.campoFator.disabled = !passo1;
     conversao.campoNumerador.disabled = !passo1;
-    conversao.espelho.textContent = cartao.fator === null
-      ? '?'
-      : String(cartao.fator);
+    const fatorTexto = cartao.fator === null ? '?' : String(cartao.fator);
+    conversao.espelho.textContent = fatorTexto;
+    if (conversao.fonteResultado) {
+      conversao.fonteResultado.textContent = fatorTexto;
+    }
     conversao.resultado.hidden = !cartao.completa;
     conversao.elemento.classList.toggle('correto', cartao.completa);
     const temErro = (cartao.fator !== null && !cartao.fatorCorreto)
@@ -8797,6 +8905,9 @@ if (typeof module !== 'undefined' && module.exports) {
     lerConversoesFracaoMedia,
     avaliarConversoesFracaoMedia,
     descreverConversaoFracaoMedia,
+    TEMAS_SETAS_CONVERSAO_FRACAO,
+    formatarValorFluxoConversaoFracao,
+    descreverFluxoConversaoFracao,
     tipoNumeroDisponivel,
     rotuloBarraFracao,
     seletoresDicaFracao,
