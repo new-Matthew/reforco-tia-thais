@@ -72,6 +72,9 @@ const {
   lerConversoesFracaoMedia,
   avaliarConversoesFracaoMedia,
   descreverConversaoFracaoMedia,
+  TEMAS_SETAS_CONVERSAO_FRACAO,
+  formatarValorFluxoConversaoFracao,
+  descreverFluxoConversaoFracao,
   tipoNumeroDisponivel,
   rotuloBarraFracao,
   seletoresDicaFracao,
@@ -1334,6 +1337,63 @@ test('conversões da fração difícil incluem a terceira fração e as etapas',
   assert.equal(semSoma.passo2, true);
   assert.equal(semSoma.passo3, false);
   assert.equal(semSoma.passo4, false);
+});
+
+test('fluxo de conversão da fração difícil usa setas laranja e roxa', () => {
+  assert.deepEqual(TEMAS_SETAS_CONVERSAO_FRACAO, {
+    divisao: 'laranja',
+    multiplicacao: 'roxa',
+  });
+  assert.equal(formatarValorFluxoConversaoFracao(60), '60');
+  assert.equal(formatarValorFluxoConversaoFracao('4'), '4');
+  assert.equal(formatarValorFluxoConversaoFracao(null), '?');
+  assert.equal(formatarValorFluxoConversaoFracao(''), '?');
+  assert.equal(formatarValorFluxoConversaoFracao('x'), '?');
+
+  const fluxo = descreverFluxoConversaoFracao({
+    comum: 60,
+    denominador: 4,
+    numerador: 2,
+    resultado: null,
+  });
+  assert.deepEqual(fluxo.divisao, {
+    tema: 'laranja',
+    fontes: [
+      { chave: 'mmc', rotulo: 'MMC', valor: '60' },
+      { chave: 'denominador', rotulo: 'denominador', valor: '4' },
+    ],
+  });
+  assert.deepEqual(fluxo.multiplicacao, {
+    tema: 'roxa',
+    fontes: [
+      { chave: 'resultado', rotulo: 'resultado', valor: '?' },
+      { chave: 'numerador', rotulo: 'numerador', valor: '2' },
+    ],
+  });
+
+  const comResultado = descreverFluxoConversaoFracao({
+    comum: 12,
+    denominador: 3,
+    numerador: 2,
+    resultado: 4,
+  });
+  assert.equal(comResultado.multiplicacao.fontes[0].valor, '4');
+});
+
+test('estilos do fluxo de conversão e do card de MMC limpo', () => {
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../main/resources/static/style.css'),
+    'utf8',
+  );
+
+  assert.match(css, /\.fracao-rascunho-com-setas/);
+  assert.match(css, /\.fracao-rascunho-fluxo/);
+  assert.match(css, /\.fracao-fluxo-fonte-laranja\s*\{[^}]*#fb923c/s);
+  assert.match(css, /\.fracao-fluxo-fonte-roxa\s*\{[^}]*#c084fc/s);
+  assert.match(css, /\.fracao-fluxo-seta-laranja\s*\{[^}]*#f97316/s);
+  assert.match(css, /\.fracao-fluxo-seta-roxa\s*\{[^}]*#a855f7/s);
+  assert.match(css, /\.fracao-mmc-resultado-comum\.fracao-mmc-limpo/);
+  assert.match(css, /\.fracao-mmc-limpo\s+\.fracao-campo-comum/);
 });
 
 test('fatoração simultânea conclui com três números e destaca o MMC', () => {
