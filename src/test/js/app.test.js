@@ -2447,17 +2447,17 @@ test('ordemFocoMultiplicacao no nível médio coloca o transporte antes da dezen
   ]);
 });
 
-test('ordemFocoMultiplicacao no nível médio preenche a centena antes da dezena', () => {
+test('ordemFocoMultiplicacao no nível médio mantém dezena antes da centena', () => {
   assert.deepEqual(ordemFocoMultiplicacao(3, false, true), [
     { tipo: 'resultado', coluna: 0 },
-    { tipo: 'resultado', coluna: 2 },
     { tipo: 'resultado', coluna: 1 },
+    { tipo: 'resultado', coluna: 2 },
   ]);
   assert.deepEqual(ordemFocoMultiplicacao(3, true, true), [
     { tipo: 'resultado', coluna: 0 },
     { tipo: 'vaiUm', coluna: 1 },
-    { tipo: 'resultado', coluna: 2 },
     { tipo: 'resultado', coluna: 1 },
+    { tipo: 'resultado', coluna: 2 },
   ]);
 });
 
@@ -2527,6 +2527,80 @@ test('multiplicação fácil mantém o dígito na casa escolhida nas duas direç
   assert.equal(comporResultado([conta.unidade.value, conta.dezena.value]), 24);
 });
 
+test('multiplicação média preenche a unidade antes da centena sem inverter as casas', () => {
+  const criarCampoComEventos = (valor = '') => ({
+    value: valor,
+    focado: false,
+    selecoes: [],
+    ouvintes: {},
+    focus() {
+      this.focado = true;
+    },
+    setSelectionRange(inicio, fim) {
+      this.selecoes.push([inicio, fim]);
+    },
+    addEventListener(tipo, ouvinte) {
+      this.ouvintes[tipo] = ouvinte;
+    },
+  });
+
+  const montarConta = () => {
+    const unidade = criarCampoComEventos('');
+    const dezena = criarCampoComEventos('');
+    const centena = criarCampoComEventos('');
+    const el = {
+      conta: contaFalsa({
+        '.resultado-input[data-coluna="0"]': unidade,
+        '.resultado-input[data-coluna="1"]': dezena,
+        '.resultado-input[data-coluna="2"]': centena,
+      }),
+    };
+    const contexto = {
+      el,
+      ordemFoco: ordemFocoMultiplicacao(3, false, true),
+      colunas: 3,
+      soma: false,
+      multiplicacao: true,
+      multiplicacaoFlexivel: false,
+    };
+    configurarEntradaResultado(unidade, 0, contexto);
+    configurarEntradaResultado(dezena, 1, contexto);
+    configurarEntradaResultado(centena, 2, contexto);
+    const digitar = (campo, valor) => {
+      campo.value = valor;
+      campo.ouvintes.input();
+    };
+    const valor = () => comporResultado([
+      unidade.value,
+      dezena.value,
+      centena.value,
+    ]);
+    return { unidade, dezena, centena, digitar, valor };
+  };
+
+  let conta = montarConta();
+  conta.digitar(conta.unidade, '6');
+  assert.equal(conta.unidade.value, '6');
+  assert.equal(conta.dezena.focado, true);
+  assert.equal(conta.centena.focado, false);
+  assert.deepEqual(conta.unidade.selecoes.at(-1), [1, 1]);
+  conta.digitar(conta.dezena, '2');
+  assert.equal(conta.dezena.value, '2');
+  assert.equal(conta.centena.focado, true);
+  conta.digitar(conta.centena, '1');
+  assert.equal(conta.valor(), 126);
+
+  conta = montarConta();
+  conta.digitar(conta.dezena, '2');
+  assert.equal(conta.dezena.value, '2');
+  assert.equal(conta.unidade.focado, false);
+  assert.equal(conta.centena.focado, false);
+  conta.digitar(conta.unidade, '6');
+  assert.equal(conta.centena.focado, true);
+  conta.digitar(conta.centena, '1');
+  assert.equal(conta.valor(), 126);
+});
+
 test('proximoFocoMultiplicacao flexível alterna as casas vazias no nível fácil', () => {
   const ordem = ordemFocoMultiplicacao(2, false);
   const unidade = { tipo: 'resultado', coluna: 0 };
@@ -2550,7 +2624,7 @@ test('proximoFocoMultiplicacao flexível alterna as casas vazias no nível fáci
   );
 });
 
-test('proximoFocoMultiplicacao no nível médio pula para dezena ou centena', () => {
+test('proximoFocoMultiplicacao no nível médio segue a ordem natural das casas', () => {
   const unidade = { tipo: 'resultado', coluna: 0 };
   const vaiUm = { tipo: 'vaiUm', coluna: 1 };
   const dezena = { tipo: 'resultado', coluna: 1 };
@@ -2572,6 +2646,24 @@ test('proximoFocoMultiplicacao no nível médio pula para dezena ou centena', ()
       ['resultado:0'],
       false,
     ),
+    dezena,
+  );
+  assert.deepEqual(
+    proximoFocoMultiplicacao(
+      ordemFocoMultiplicacao(3, false, true),
+      unidade,
+      ['resultado:0', 'resultado:1'],
+      false,
+    ),
+    centena,
+  );
+  assert.deepEqual(
+    proximoFocoMultiplicacao(
+      ordemFocoMultiplicacao(3, false, true),
+      dezena,
+      ['resultado:0', 'resultado:1'],
+      false,
+    ),
     centena,
   );
   assert.deepEqual(
@@ -2582,6 +2674,15 @@ test('proximoFocoMultiplicacao no nível médio pula para dezena ou centena', ()
       false,
     ),
     dezena,
+  );
+  assert.equal(
+    proximoFocoMultiplicacao(
+      ordemFocoMultiplicacao(3, false, true),
+      dezena,
+      ['resultado:1'],
+      false,
+    ),
+    null,
   );
 });
 
@@ -2630,7 +2731,7 @@ test('focarProximoMultiplicacao permite começar pela unidade no nível fácil',
   assert.equal(dezena.focado, true);
 });
 
-test('foco da multiplicação média percorre unidade, transporte, centena e dezena', () => {
+test('foco da multiplicação média percorre unidade, transporte, dezena e centena', () => {
   const unidade = campoFalso('2');
   const transporte = campoFalso('');
   const dezena = campoFalso('');
@@ -2656,19 +2757,54 @@ test('foco da multiplicação média percorre unidade, transporte, centena e dez
     focarProximoMultiplicacao(el, ordem, { tipo: 'vaiUm', coluna: 1 }),
     true,
   );
-  assert.equal(centena.focado, true);
-
-  centena.value = '1';
-  assert.equal(
-    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 2 }),
-    true,
-  );
   assert.equal(dezena.focado, true);
 
   dezena.value = '0';
   assert.equal(
     focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 1 }),
+    true,
+  );
+  assert.equal(centena.focado, true);
+
+  centena.value = '1';
+  assert.equal(
+    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 2 }),
     false,
+  );
+});
+
+test('foco da multiplicação média permite começar pela dezena sem saltar para a centena', () => {
+  const unidade = campoFalso('');
+  const dezena = campoFalso('');
+  const centena = campoFalso('');
+  const el = {
+    conta: contaFalsa({
+      '.resultado-input[data-coluna="0"]': unidade,
+      '.resultado-input[data-coluna="1"]': dezena,
+      '.resultado-input[data-coluna="2"]': centena,
+    }),
+  };
+  const ordem = ordemFocoMultiplicacao(3, false, true);
+
+  dezena.value = '2';
+  assert.equal(
+    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 1 }),
+    false,
+  );
+  assert.equal(unidade.focado, false);
+  assert.equal(centena.focado, false);
+
+  unidade.value = '6';
+  assert.equal(
+    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 0 }),
+    true,
+  );
+  assert.equal(centena.focado, true);
+
+  centena.value = '1';
+  assert.equal(
+    comporResultado([unidade.value, dezena.value, centena.value]),
+    126,
   );
 });
 
@@ -3615,6 +3751,35 @@ test('tratarTeclaResultado volta um passo do fluxo no Backspace vazio', () => {
   );
 
   assert.equal(tratado, true);
+  assert.equal(unidade.focado, true);
+});
+
+test('tratarTeclaResultado na multiplicação média volta da centena para a dezena e depois para a unidade', () => {
+  const unidade = campoFalso('');
+  const dezena = campoFalso('');
+  const centena = campoFalso('');
+  const el = {
+    conta: contaFalsa({
+      '.resultado-input[data-coluna="0"]': unidade,
+      '.resultado-input[data-coluna="1"]': dezena,
+      '.resultado-input[data-coluna="2"]': centena,
+    }),
+  };
+  const ordem = ordemFocoMultiplicacao(3, false, true);
+
+  const daCentena = tratarTeclaResultado(
+    { key: 'Backspace', preventDefault() {} },
+    { el, ordemFoco: ordem, indice: 2, colunas: 3, usarOrdemFoco: true, campo: centena },
+  );
+  assert.equal(daCentena, true);
+  assert.equal(dezena.focado, true);
+  assert.equal(centena.focado, false);
+
+  const daDezena = tratarTeclaResultado(
+    { key: 'Backspace', preventDefault() {} },
+    { el, ordemFoco: ordem, indice: 1, colunas: 3, usarOrdemFoco: true, campo: dezena },
+  );
+  assert.equal(daDezena, true);
   assert.equal(unidade.focado, true);
 });
 
