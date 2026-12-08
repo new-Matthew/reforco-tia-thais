@@ -90,6 +90,7 @@ test('o index.html carrega os módulos na ordem de dependência antes do app.js'
   assert.ok(posicao('calculos.js') < posicao('divisao.js'));
   assert.ok(posicao('divisao.js') < posicao('adicao-subtracao.js'));
   assert.ok(posicao('adicao-subtracao.js') < posicao('progressao.js'));
+  assert.ok(posicao('miniplayer.js') < posicao('app.js'));
   for (const modulo of MODULOS) {
     assert.ok(posicao(modulo.arquivo) < posicao('app.js'));
   }
@@ -112,6 +113,7 @@ test('docs mantém cópias idênticas dos arquivos estáticos', () => {
     'progressao.js',
     'lousa-foco.js',
     'dica-progressiva.js',
+    'miniplayer.js',
     'index.html',
     'style.css',
   ];
