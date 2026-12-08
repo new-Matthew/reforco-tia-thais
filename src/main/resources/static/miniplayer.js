@@ -2,7 +2,8 @@
 
 (function (raiz) {
   const ID_YOUTUBE = /^[A-Za-z0-9_-]{11}$/;
-  const LIMITE_BUSCA = 80;
+  const ID_LISTA = /^[A-Za-z0-9_-]{2,}$/;
+  const LIMITE_ENTRADA = 2048;
   const PLAYER_VARS_BASE = Object.freeze({
     autoplay: 1,
     controls: 0,
@@ -26,22 +27,44 @@
     'youtu.be',
   ]);
   const MENSAGENS_ERRO = Object.freeze({
-    2: 'O link ou a busca do YouTube é inválido. Tente outro termo.',
+    2: 'O link do YouTube é inválido. Confira e tente novamente.',
     5: 'O player HTML5 não conseguiu iniciar. Tente outro vídeo.',
     100: 'Vídeo não encontrado. Ele pode ter sido removido ou estar privado.',
     101: 'Este vídeo não permite reprodução incorporada.',
     150: 'Este vídeo não permite reprodução incorporada.',
+    153: 'O player não conseguiu identificar esta página. Verifique o endereço e tente novamente.',
   });
 
-  function normalizarBusca(texto) {
+  function normalizarEntrada(texto) {
     return String(texto ?? '')
-      .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, LIMITE_BUSCA);
+      .slice(0, LIMITE_ENTRADA);
+  }
+
+  function hostYoutube(url) {
+    return url.hostname.replace(/^www\./i, '').toLowerCase();
+  }
+
+  function lerUrlYoutube(entrada) {
+    const texto = normalizarEntrada(entrada);
+    if (!texto) {
+      return null;
+    }
+    let url;
+    try {
+      url = new URL(texto);
+    } catch (erro) {
+      try {
+        url = new URL('https://' + texto);
+      } catch (erroSemProtocolo) {
+        return null;
+      }
+    }
+    return HOSTS_YOUTUBE.has(hostYoutube(url)) ? url : null;
   }
 
   function extrairVideoId(entrada) {
-    const texto = String(entrada ?? '').trim();
+    const texto = normalizarEntrada(entrada);
     if (!texto) {
       return null;
     }
@@ -49,20 +72,13 @@
       return texto;
     }
 
-    let url;
-    try {
-      url = new URL(texto);
-    } catch (erro) {
-      return null;
-    }
-
-    const host = url.hostname.replace(/^www\./i, '').toLowerCase();
-    if (!HOSTS_YOUTUBE.has(host)) {
+    const url = lerUrlYoutube(texto);
+    if (!url) {
       return null;
     }
 
     let id = '';
-    if (host === 'youtu.be') {
+    if (hostYoutube(url) === 'youtu.be') {
       id = url.pathname.split('/').filter(Boolean)[0] ?? '';
     } else if (url.pathname === '/watch') {
       id = url.searchParams.get('v') ?? '';
@@ -75,30 +91,28 @@
     return ID_YOUTUBE.test(id) ? id : null;
   }
 
+  function extrairPlaylistId(entrada) {
+    const url = lerUrlYoutube(entrada);
+    if (!url) {
+      return null;
+    }
+    const lista = url.searchParams.get('list') ?? '';
+    return ID_LISTA.test(lista) ? lista : null;
+  }
+
   function resolverEntradaTocar(entrada) {
-    const texto = normalizarBusca(entrada);
+    const texto = normalizarEntrada(entrada);
     if (!texto) {
       return null;
     }
     const videoId = extrairVideoId(texto);
-    if (videoId) {
-      return { tipo: 'video', videoId };
+    const playlistId = extrairPlaylistId(texto);
+    if (playlistId) {
+      return videoId
+        ? { tipo: 'playlist', playlistId, videoId }
+        : { tipo: 'playlist', playlistId };
     }
-    return { tipo: 'busca', termo: texto };
-  }
-
-  function montarOpcoesBusca(termo) {
-    const texto = normalizarBusca(termo);
-    if (!texto) {
-      return null;
-    }
-    return {
-      playerVars: {
-        ...PLAYER_VARS_BASE,
-        listType: 'search',
-        list: texto,
-      },
-    };
+    return videoId ? { tipo: 'video', videoId } : null;
   }
 
   function montarOpcoesVideo(videoId) {
@@ -112,13 +126,45 @@
     };
   }
 
+  function montarOpcoesMix(videoId) {
+    const id = extrairVideoId(videoId);
+    if (!id) {
+      return null;
+    }
+    return {
+      videoId: id,
+      playerVars: {
+        ...PLAYER_VARS_BASE,
+        listType: 'playlist',
+        list: 'RD' + id,
+        index: 0,
+      },
+    };
+  }
+
+  function montarOpcoesPlaylist(playlistId, videoId) {
+    const lista = normalizarEntrada(playlistId);
+    if (!ID_LISTA.test(lista)) {
+      return null;
+    }
+    const opcoes = {
+      playerVars: {
+        ...PLAYER_VARS_BASE,
+        listType: 'playlist',
+        list: lista,
+        index: 0,
+      },
+    };
+    const id = videoId ? extrairVideoId(videoId) : null;
+    if (id) {
+      opcoes.videoId = id;
+    }
+    return opcoes;
+  }
+
   function mensagemErroYoutube(codigo) {
     return MENSAGENS_ERRO[Number(codigo)]
       ?? 'Não foi possível tocar este vídeo. Tente outro.';
-  }
-
-  function permiteAvancarErro(codigo) {
-    return Object.prototype.hasOwnProperty.call(MENSAGENS_ERRO, Number(codigo));
   }
 
   function iniciarMiniplayer(doc, janela) {
@@ -133,8 +179,6 @@
       chip: documento.getElementById('miniplayer-chip'),
       painel: documento.getElementById('miniplayer-painel'),
       minimizar: documento.getElementById('miniplayer-minimizar'),
-      buscaForm: documento.getElementById('miniplayer-busca-form'),
-      busca: documento.getElementById('miniplayer-busca'),
       linkForm: documento.getElementById('miniplayer-link-form'),
       link: documento.getElementById('miniplayer-link'),
       play: documento.getElementById('miniplayer-play'),
@@ -159,39 +203,34 @@
       player: null,
       pronto: false,
       modo: null,
-      termoAtual: '',
+      playlistAtual: '',
       videoAtual: '',
       tocando: false,
       mudo: false,
       volume: 70,
-      erros: 0,
-      timerErro: null,
+      mixFallback: false,
       apiCarregando: false,
       apiPronta: false,
       filaApi: [],
-    };
-
-    const agendar = (funcao, atraso) => {
-      if (typeof win.setTimeout === 'function') {
-        return win.setTimeout(funcao, atraso);
-      }
-      return setTimeout(funcao, atraso);
-    };
-    const cancelarAgendamento = (identificador) => {
-      if (!identificador) {
-        return;
-      }
-      if (typeof win.clearTimeout === 'function') {
-        win.clearTimeout(identificador);
-      } else {
-        clearTimeout(identificador);
-      }
     };
 
     function definirStatus(texto) {
       if (el.status) {
         el.status.textContent = texto;
       }
+    }
+
+    function mensagemModo() {
+      if (estado.modo === 'playlist') {
+        return 'Tocando playlist...';
+      }
+      if (estado.modo === 'mix') {
+        return 'Tocando vídeo e próximas do mix...';
+      }
+      if (estado.modo === 'video') {
+        return 'Tocando vídeo...';
+      }
+      return 'Música pronta.';
     }
 
     function atualizarBotaoPlay() {
@@ -221,8 +260,8 @@
       el.painel.hidden = false;
       el.aside.classList.add('expandido');
       el.chip.setAttribute('aria-expanded', 'true');
-      if (el.busca && typeof el.busca.focus === 'function') {
-        el.busca.focus();
+      if (el.link && typeof el.link.focus === 'function') {
+        el.link.focus();
       }
     }
 
@@ -259,11 +298,7 @@
             player.mute();
           }
           atualizarBotaoPlay();
-          definirStatus(
-            estado.modo === 'video'
-              ? 'Tocando vídeo...'
-              : 'Tocando resultados da busca...',
-          );
+          definirStatus(mensagemModo());
           if (typeof player.playVideo === 'function') {
             player.playVideo();
           }
@@ -273,20 +308,17 @@
           estado.tocando = codigo === ESTADOS_PLAYER.TOCANDO
             || codigo === ESTADOS_PLAYER.BUFFERING;
           if (codigo === ESTADOS_PLAYER.TOCANDO) {
-            estado.erros = 0;
-            definirStatus(
-              estado.modo === 'video'
-                ? 'Tocando vídeo...'
-                : 'Tocando seleção...',
-            );
+            definirStatus(mensagemModo());
           } else if (codigo === ESTADOS_PLAYER.PAUSADO) {
             definirStatus('Música pausada.');
           } else if (codigo === ESTADOS_PLAYER.ENCERRADO) {
-            definirStatus(
-              estado.modo === 'busca'
-                ? 'Fim desta seleção. Use Próxima ou pesquise outro tema.'
-                : 'Música encerrada.',
-            );
+            if (estado.modo === 'playlist') {
+              definirStatus('Fim da playlist. Use Próxima ou cole outro link.');
+            } else if (estado.modo === 'mix') {
+              definirStatus('Fim do mix. Use Próxima ou cole outro link.');
+            } else {
+              definirStatus('Música encerrada.');
+            }
           }
           atualizarBotaoPlay();
         },
@@ -295,22 +327,21 @@
           const mensagem = mensagemErroYoutube(codigo);
           estado.tocando = false;
           atualizarBotaoPlay();
-          if (permiteAvancarErro(codigo) && estado.modo === 'busca' && estado.erros < 3) {
-            estado.erros += 1;
-            definirStatus(mensagem + ' Tentando a próxima...');
-            cancelarAgendamento(estado.timerErro);
-            estado.timerErro = agendar(() => {
-              if (estado.player && typeof estado.player.nextVideo === 'function') {
-                estado.player.nextVideo();
-              }
-            }, 900);
+          if (estado.modo === 'mix' && !estado.mixFallback && estado.videoAtual) {
+            estado.mixFallback = true;
+            estado.modo = 'video';
+            estado.playlistAtual = '';
+            definirStatus(mensagem + ' Tocando o vídeo escolhido sem fila...');
+            const player = estado.player;
+            if (player && typeof player.loadVideoById === 'function') {
+              player.loadVideoById(estado.videoAtual);
+            }
+            if (player && typeof player.playVideo === 'function') {
+              player.playVideo();
+            }
             return;
           }
-          definirStatus(
-            mensagem + (estado.modo === 'video'
-              ? ' Cole outro link ou busque pelo nome.'
-              : ' Tente outra busca.'),
-          );
+          definirStatus(mensagem + ' Cole outro link do YouTube.');
         },
       };
     }
@@ -324,11 +355,11 @@
     }
 
     function criarPlayer(info) {
-      const opcoes = info.tipo === 'video'
-        ? montarOpcoesVideo(info.videoId)
-        : montarOpcoesBusca(info.termo);
+      const opcoes = info.tipo === 'playlist'
+        ? montarOpcoesPlaylist(info.playlistId, info.videoId)
+        : montarOpcoesMix(info.videoId);
       if (!opcoes) {
-        definirStatus('Escolha um artista, música ou link válido do YouTube.');
+        definirStatus('Cole um link válido de vídeo ou playlist do YouTube.');
         return;
       }
 
@@ -353,17 +384,12 @@
     }
 
     function prepararEstadoMidia(info) {
-      cancelarAgendamento(estado.timerErro);
-      estado.timerErro = null;
-      estado.modo = info.tipo;
-      estado.erros = 0;
-      if (info.tipo === 'video') {
-        estado.videoAtual = info.videoId;
-        estado.termoAtual = '';
-      } else {
-        estado.termoAtual = info.termo;
-        estado.videoAtual = '';
-      }
+      estado.modo = info.tipo === 'playlist' ? 'playlist' : 'mix';
+      estado.playlistAtual = info.tipo === 'playlist'
+        ? info.playlistId
+        : 'RD' + info.videoId;
+      estado.videoAtual = info.videoId ?? '';
+      estado.mixFallback = false;
     }
 
     function aplicarMidia(info) {
@@ -372,25 +398,29 @@
         return;
       }
       prepararEstadoMidia(info);
-      if (info.tipo === 'video') {
-        if (typeof player.loadVideoById === 'function') {
-          player.loadVideoById(info.videoId);
+      if (info.tipo === 'playlist') {
+        if (typeof player.loadPlaylist === 'function') {
+          player.loadPlaylist({
+            list: info.playlistId,
+            listType: 'playlist',
+            index: 0,
+          });
         }
       } else if (typeof player.loadPlaylist === 'function') {
         player.loadPlaylist({
-          list: info.termo,
-          listType: 'search',
+          list: 'RD' + info.videoId,
+          listType: 'playlist',
           index: 0,
         });
+      } else if (typeof player.loadVideoById === 'function') {
+        player.loadVideoById(info.videoId);
+        estado.modo = 'video';
+        estado.playlistAtual = '';
       }
       if (typeof player.playVideo === 'function') {
         player.playVideo();
       }
-      definirStatus(
-        info.tipo === 'video'
-          ? 'Tocando vídeo...'
-          : 'Tocando resultados para “' + info.termo + '”.',
-      );
+      definirStatus(mensagemModo());
     }
 
     function quandoApiPronta(callback) {
@@ -435,7 +465,7 @@
     function tocarEntrada(entrada) {
       const info = resolverEntradaTocar(entrada);
       if (!info) {
-        definirStatus('Digite um artista, música ou link do YouTube.');
+        definirStatus('Cole um link de vídeo ou playlist do YouTube.');
         return;
       }
       quandoApiPronta(() => {
@@ -450,7 +480,7 @@
 
     function alternarPlayPause() {
       if (!estado.player) {
-        tocarEntrada(el.busca ? el.busca.value : '');
+        tocarEntrada(el.link ? el.link.value : '');
         return;
       }
       if (estado.tocando) {
@@ -463,19 +493,27 @@
     }
 
     function tocarProxima() {
-      if (estado.modo !== 'busca' || !estado.player
-        || typeof estado.player.nextVideo !== 'function') {
+      if (!estado.player) {
+        definirStatus('Cole um link de vídeo ou playlist do YouTube.');
+        return;
+      }
+      if (estado.modo !== 'playlist' && estado.modo !== 'mix') {
         definirStatus(
-          'A opção Próxima fica disponível depois de buscar um artista ou tema.',
+          'Este link é de um vídeo único. Cole um link de playlist para usar Próxima.',
         );
         return;
       }
+      if (typeof estado.player.nextVideo !== 'function') {
+        definirStatus('A próxima faixa não está disponível neste player.');
+        return;
+      }
+      definirStatus('Carregando a próxima faixa...');
       estado.player.nextVideo();
     }
 
     function alternarMudo() {
       if (!estado.player) {
-        definirStatus('Escolha uma música antes de ajustar o som.');
+        definirStatus('Cole um link antes de ajustar o som.');
         return;
       }
       estado.mudo = !estado.mudo;
@@ -507,18 +545,12 @@
     if (el.minimizar) {
       el.minimizar.addEventListener('click', minimizar);
     }
-    if (el.buscaForm) {
-      el.buscaForm.addEventListener('submit', (evento) => {
-        evento.preventDefault();
-        tocarEntrada(el.busca ? el.busca.value : '');
-      });
-    }
     if (el.linkForm) {
       el.linkForm.addEventListener('submit', (evento) => {
         evento.preventDefault();
         const texto = el.link ? el.link.value : '';
-        if (!extrairVideoId(texto)) {
-          definirStatus('Link ou ID do YouTube inválido. Confira e tente novamente.');
+        if (!resolverEntradaTocar(texto)) {
+          definirStatus('Link inválido. Cole um link de vídeo ou playlist do YouTube.');
           return;
         }
         tocarEntrada(texto);
@@ -555,13 +587,14 @@
   }
 
   const api = {
-    normalizarBusca,
+    normalizarEntrada,
     extrairVideoId,
+    extrairPlaylistId,
     resolverEntradaTocar,
-    montarOpcoesBusca,
     montarOpcoesVideo,
+    montarOpcoesMix,
+    montarOpcoesPlaylist,
     mensagemErroYoutube,
-    permiteAvancarErro,
     iniciarMiniplayer,
     ESTADOS_PLAYER,
     PLAYER_VARS_BASE,

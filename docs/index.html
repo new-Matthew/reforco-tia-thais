@@ -130,7 +130,7 @@
       <span aria-hidden="true">🎵</span> Música de fundo
     </button>
     <section id="miniplayer-painel" class="miniplayer-painel"
-             aria-label="Tocar música do YouTube" hidden>
+             aria-label="Tocar link do YouTube" hidden>
       <div class="miniplayer-topo">
         <strong>Música de fundo</strong>
         <button type="button" id="miniplayer-minimizar" class="miniplayer-icone"
@@ -139,22 +139,13 @@
 
       <div id="miniplayer-yt" class="miniplayer-video"></div>
 
-      <form id="miniplayer-busca-form" class="miniplayer-form">
-        <label class="miniplayer-rotulo" for="miniplayer-busca">Artista, música ou tema</label>
-        <div class="miniplayer-linha">
-          <input id="miniplayer-busca" class="miniplayer-campo" type="search"
-                 maxlength="80" placeholder="Ex.: Mozart, lofi, tabuada"
-                 autocomplete="off">
-          <button type="submit" class="miniplayer-btn">Tocar</button>
-        </div>
-      </form>
-
       <form id="miniplayer-link-form" class="miniplayer-form">
-        <label class="miniplayer-rotulo" for="miniplayer-link">Ou cole um link do YouTube</label>
+        <label class="miniplayer-rotulo" for="miniplayer-link">Cole um link de vídeo ou playlist do YouTube</label>
         <div class="miniplayer-linha">
           <input id="miniplayer-link" class="miniplayer-campo" type="url"
-                 placeholder="https://youtu.be/..." autocomplete="off">
-          <button type="submit" class="miniplayer-btn">Usar link</button>
+                 placeholder="https://youtu.be/... ou playlist"
+                 autocomplete="off">
+          <button type="submit" class="miniplayer-btn">Tocar link</button>
         </div>
       </form>
 
@@ -169,7 +160,7 @@
       </div>
 
       <p id="miniplayer-status" class="miniplayer-status" role="status" aria-live="polite">
-        Escolha uma música para começar.
+        Cole um link do YouTube para começar.
       </p>
     </section>
   </aside>
@@ -223,7 +214,7 @@
   <script src="fracao.js?v=20261208-6"></script>
   <script src="progressao.js?v=20261208-6"></script>
   <script src="dica-progressiva.js"></script>
-  <script src="miniplayer.js?v=20261208-1"></script>
+  <script src="miniplayer.js?v=20261208-2"></script>
   <script src="app.js?v=20261208-6"></script>
 </body>
 </html>

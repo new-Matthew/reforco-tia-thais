@@ -20,7 +20,7 @@ Jogo educativo de adição, subtração, multiplicação, divisão e frações p
 - Correção automática das respostas pela API.
 - Placar, sequência de acertos e barra de progresso.
 - Subida automática de nível após cinco acertos seguidos.
-- Mini-player de música de fundo recolhido por padrão, com busca por artista ou tema no YouTube, link direto, play/pause, volume, mudo e próxima faixa sem interromper o desafio atual.
+- Mini-player de música de fundo recolhido por padrão, com link de vídeo ou playlist do YouTube, play/pause, volume, mudo e próxima faixa sem interromper o desafio atual.
 - Interface responsiva com a identidade visual da marca.
 
 ## Tecnologias

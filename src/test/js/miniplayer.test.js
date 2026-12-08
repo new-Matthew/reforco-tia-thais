@@ -6,13 +6,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-  normalizarBusca,
+  normalizarEntrada,
   extrairVideoId,
+  extrairPlaylistId,
   resolverEntradaTocar,
-  montarOpcoesBusca,
   montarOpcoesVideo,
+  montarOpcoesMix,
+  montarOpcoesPlaylist,
   mensagemErroYoutube,
-  permiteAvancarErro,
   iniciarMiniplayer,
   ESTADOS_PLAYER,
   PLAYER_VARS_BASE,
@@ -24,8 +25,6 @@ const IDS = [
   'miniplayer-chip',
   'miniplayer-painel',
   'miniplayer-minimizar',
-  'miniplayer-busca-form',
-  'miniplayer-busca',
   'miniplayer-link-form',
   'miniplayer-link',
   'miniplayer-play',
@@ -140,32 +139,8 @@ class DocumentoFalso {
 }
 
 function criarJanela() {
-  const timers = [];
-  const win = {
-    location: { protocol: 'https:', origin: 'https://exemplo.test' },
-    setTimeout(funcao, atraso) {
-      const timer = { funcao, atraso, cancelado: false };
-      timers.push(timer);
-      return timer;
-    },
-    clearTimeout(timer) {
-      if (timer) {
-        timer.cancelado = true;
-      }
-    },
-  };
   return {
-    win,
-    timers,
-    executarProximo() {
-      const timer = timers.find((item) => !item.cancelado);
-      if (!timer) {
-        return null;
-      }
-      timer.cancelado = true;
-      timer.funcao();
-      return timer;
-    },
+    location: { protocol: 'https:', origin: 'https://exemplo.test' },
   };
 }
 
@@ -216,10 +191,10 @@ function instalarYoutube(win) {
 
 function prepararMiniplayer() {
   const doc = new DocumentoFalso(IDS);
-  const janela = criarJanela();
-  const instancia = iniciarMiniplayer(doc, janela.win);
+  const win = criarJanela();
+  const instancia = iniciarMiniplayer(doc, win);
   const el = Object.fromEntries(IDS.map((id) => [id, doc.getElementById(id)]));
-  return { ...janela, doc, instancia, el };
+  return { doc, win, instancia, el };
 }
 
 function concluirApi(doc, win) {
@@ -230,16 +205,17 @@ function concluirApi(doc, win) {
   return { script, players };
 }
 
-test('normalizarBusca compacta espaços, remove bordas e limita o tamanho', () => {
-  assert.equal(normalizarBusca('  Mozart   Requiem  '), 'Mozart Requiem');
-  assert.equal(normalizarBusca(null), '');
-  assert.equal(normalizarBusca('a'.repeat(90)), 'a'.repeat(80));
+test('normalizarEntrada remove bordas e limita o tamanho do link', () => {
+  assert.equal(normalizarEntrada('  https://youtu.be/dQw4w9WgXcQ  '), 'https://youtu.be/dQw4w9WgXcQ');
+  assert.equal(normalizarEntrada(null), '');
+  assert.equal(normalizarEntrada('a'.repeat(2100)).length, 2048);
 });
 
 test('extrairVideoId reconhece ID puro e links comuns do YouTube', () => {
   const casos = [
     'dQw4w9WgXcQ',
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30s',
+    'youtube.com/watch?v=dQw4w9WgXcQ',
     'https://youtu.be/dQw4w9WgXcQ?t=30',
     'https://m.youtube.com/watch?v=dQw4w9WgXcQ',
     'https://music.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -262,47 +238,84 @@ test('extrairVideoId rejeita entradas que não são vídeos válidos do YouTube'
   assert.equal(extrairVideoId('https://www.youtube.com/canal/dQw4w9WgXcQ'), null);
 });
 
-test('resolverEntradaTocar separa busca de vídeo direto e recusa vazio', () => {
-  assert.deepEqual(
-    resolverEntradaTocar('  lofi   hip hop '),
-    { tipo: 'busca', termo: 'lofi hip hop' },
+test('extrairPlaylistId reconhece listas em links de vídeo e de playlist', () => {
+  assert.equal(
+    extrairPlaylistId('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890'),
+    'PL1234567890',
   );
+  assert.equal(
+    extrairPlaylistId('https://www.youtube.com/playlist?list=PL1234567890'),
+    'PL1234567890',
+  );
+  assert.equal(
+    extrairPlaylistId('https://youtu.be/dQw4w9WgXcQ?list=RDdQw4w9WgXcQ'),
+    'RDdQw4w9WgXcQ',
+  );
+  assert.equal(extrairPlaylistId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), null);
+  assert.equal(extrairPlaylistId('https://example.com/playlist?list=PL1234567890'), null);
+  assert.equal(extrairPlaylistId('https://www.youtube.com/playlist?list='), null);
+});
+
+test('resolverEntradaTocar aceita vídeo, playlist e vídeo dentro de playlist', () => {
   assert.deepEqual(
     resolverEntradaTocar('https://youtu.be/dQw4w9WgXcQ'),
     { tipo: 'video', videoId: 'dQw4w9WgXcQ' },
   );
+  assert.deepEqual(
+    resolverEntradaTocar('https://www.youtube.com/playlist?list=PL1234567890'),
+    { tipo: 'playlist', playlistId: 'PL1234567890' },
+  );
+  assert.deepEqual(
+    resolverEntradaTocar('https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890'),
+    { tipo: 'playlist', playlistId: 'PL1234567890', videoId: 'dQw4w9WgXcQ' },
+  );
+  assert.equal(resolverEntradaTocar('lofi hip hop'), null);
   assert.equal(resolverEntradaTocar('   '), null);
 });
 
-test('as opções do player configuram busca e vídeo direto', () => {
+test('as opções montam vídeo direto, mix e playlist', () => {
   assert.deepEqual(
-    montarOpcoesBusca('  Mozart  '),
-    {
-      playerVars: {
-        ...PLAYER_VARS_BASE,
-        listType: 'search',
-        list: 'Mozart',
-      },
-    },
-  );
-  assert.equal(montarOpcoesBusca(''), null);
-  assert.deepEqual(
-    montarOpcoesVideo('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+    montarOpcoesVideo('dQw4w9WgXcQ'),
     {
       videoId: 'dQw4w9WgXcQ',
       playerVars: { ...PLAYER_VARS_BASE },
     },
   );
+  assert.deepEqual(
+    montarOpcoesMix('https://youtu.be/dQw4w9WgXcQ'),
+    {
+      videoId: 'dQw4w9WgXcQ',
+      playerVars: {
+        ...PLAYER_VARS_BASE,
+        listType: 'playlist',
+        list: 'RDdQw4w9WgXcQ',
+        index: 0,
+      },
+    },
+  );
+  assert.deepEqual(
+    montarOpcoesPlaylist('PL1234567890', 'dQw4w9WgXcQ'),
+    {
+      videoId: 'dQw4w9WgXcQ',
+      playerVars: {
+        ...PLAYER_VARS_BASE,
+        listType: 'playlist',
+        list: 'PL1234567890',
+        index: 0,
+      },
+    },
+  );
   assert.equal(montarOpcoesVideo('inválido'), null);
+  assert.equal(montarOpcoesMix('inválido'), null);
+  assert.equal(montarOpcoesPlaylist('', 'dQw4w9WgXcQ'), null);
 });
 
-test('as mensagens de erro orientam o aluno e limitam o avanço automático', () => {
+test('as mensagens de erro orientam o aluno', () => {
+  assert.match(mensagemErroYoutube(2), /inválido/i);
   assert.match(mensagemErroYoutube(100), /não encontrado/i);
   assert.match(mensagemErroYoutube(101), /incorporada/i);
+  assert.match(mensagemErroYoutube(153), /identificar esta página/i);
   assert.match(mensagemErroYoutube(999), /tente outro/i);
-  assert.equal(permiteAvancarErro(2), true);
-  assert.equal(permiteAvancarErro(150), true);
-  assert.equal(permiteAvancarErro(999), false);
 });
 
 test('o player inicia minimizado e expande, minimiza e fecha com Escape', () => {
@@ -317,7 +330,7 @@ test('o player inicia minimizado e expande, minimiza e fecha com Escape', () => 
   assert.equal(el['miniplayer-painel'].hidden, false);
   assert.equal(el['miniplayer-chip'].getAttribute('aria-expanded'), 'true');
   assert.equal(el['miniplayer'].classList.contains('expandido'), true);
-  assert.equal(el['miniplayer-busca'].focado, true);
+  assert.equal(el['miniplayer-link'].focado, true);
 
   el['miniplayer-minimizar'].disparar('click');
   assert.equal(instancia.estado.expandido, false);
@@ -337,11 +350,10 @@ test('a inicialização é idempotente e exige os elementos principais', () => {
   assert.equal(iniciarMiniplayer(new DocumentoFalso([]), win), null);
 });
 
-test('a busca cria o player com listType search e liga os eventos ao player real', () => {
-  const contexto = prepararMiniplayer();
-  const { el, doc, win } = contexto;
-  el['miniplayer-busca'].value = '  Mozart   Requiem ';
-  el['miniplayer-busca-form'].disparar('submit');
+test('um vídeo direto abre o mix e o botão Próxima avança a fila', () => {
+  const { el, doc, win, instancia } = prepararMiniplayer();
+  el['miniplayer-link'].value = 'https://youtu.be/dQw4w9WgXcQ';
+  el['miniplayer-link-form'].disparar('submit');
 
   const { script, players } = concluirApi(doc, win);
   assert.equal(script.src, 'https://www.youtube.com/iframe_api');
@@ -349,50 +361,119 @@ test('a busca cria o player com listType search e liga os eventos ao player real
 
   const player = players[0];
   assert.equal(player.id, 'miniplayer-yt');
-  assert.equal(player.config.playerVars.listType, 'search');
-  assert.equal(player.config.playerVars.list, 'Mozart Requiem');
+  assert.equal(player.config.videoId, 'dQw4w9WgXcQ');
+  assert.equal(player.config.playerVars.listType, 'playlist');
+  assert.equal(player.config.playerVars.list, 'RDdQw4w9WgXcQ');
+  assert.equal(player.config.playerVars.index, 0);
   assert.equal(player.config.playerVars.origin, 'https://exemplo.test');
-  assert.equal(player.config.videoId, undefined);
 
   assert.doesNotThrow(() => player.config.events.onReady());
   assert.deepEqual(player.chamadas[0], ['setVolume', 70]);
   assert.deepEqual(player.chamadas[1], ['playVideo']);
 
   player.config.events.onStateChange({ data: ESTADOS_PLAYER.TOCANDO });
-  assert.equal(contexto.instancia.estado.tocando, true);
+  assert.equal(instancia.estado.modo, 'mix');
+  assert.equal(instancia.estado.tocando, true);
   assert.equal(el['miniplayer-play'].textContent, '⏸ Pausar');
-  assert.match(el['miniplayer-status'].textContent, /Tocando seleção/);
+  assert.match(el['miniplayer-status'].textContent, /mix/);
+
+  el['miniplayer-proxima'].disparar('click');
+  assert.ok(player.chamadas.some(([nome]) => nome === 'nextVideo'));
+  assert.match(el['miniplayer-status'].textContent, /próxima faixa/);
 });
 
-test('o link direto cria o player com videoId e a segunda busca reutiliza o player', () => {
-  const { el, doc, win } = prepararMiniplayer();
-  el['miniplayer-link'].value = 'https://youtu.be/dQw4w9WgXcQ';
+test('um link de playlist abre a lista e o botão Próxima avança', () => {
+  const { el, doc, win, instancia } = prepararMiniplayer();
+  el['miniplayer-link'].value = 'https://www.youtube.com/playlist?list=PL1234567890';
+  el['miniplayer-link-form'].disparar('submit');
+
+  const { players } = concluirApi(doc, win);
+  const player = players[0];
+  assert.equal(player.config.videoId, undefined);
+  assert.equal(player.config.playerVars.listType, 'playlist');
+  assert.equal(player.config.playerVars.list, 'PL1234567890');
+  assert.equal(player.config.playerVars.index, 0);
+
+  player.config.events.onReady();
+  player.config.events.onStateChange({ data: ESTADOS_PLAYER.TOCANDO });
+  assert.equal(instancia.estado.modo, 'playlist');
+  assert.match(el['miniplayer-status'].textContent, /playlist/);
+
+  el['miniplayer-proxima'].disparar('click');
+  assert.ok(player.chamadas.some(([nome]) => nome === 'nextVideo'));
+});
+
+test('um vídeo dentro de playlist começa no vídeo e mantém a próxima', () => {
+  const { el, doc, win, instancia } = prepararMiniplayer();
+  el['miniplayer-link'].value =
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890';
   el['miniplayer-link-form'].disparar('submit');
 
   const { players } = concluirApi(doc, win);
   const player = players[0];
   assert.equal(player.config.videoId, 'dQw4w9WgXcQ');
-  assert.equal(player.config.playerVars.listType, undefined);
+  assert.equal(player.config.playerVars.list, 'PL1234567890');
 
   player.config.events.onReady();
-  assert.equal(player.config.events.onReady instanceof Function, true);
+  player.config.events.onStateChange({ data: ESTADOS_PLAYER.TOCANDO });
+  assert.equal(instancia.estado.modo, 'playlist');
+  el['miniplayer-proxima'].disparar('click');
+  assert.ok(player.chamadas.some(([nome]) => nome === 'nextVideo'));
+});
 
-  el['miniplayer-busca'].value = 'lofi hip hop';
-  el['miniplayer-busca-form'].disparar('submit');
-  const busca = player.chamadas.find(([nome]) => nome === 'loadPlaylist');
-  assert.deepEqual(busca[1], { list: 'lofi hip hop', listType: 'search', index: 0 });
-
-  el['miniplayer-link'].value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+test('um novo link reutiliza o player e recarrega a playlist correta', () => {
+  const { el, doc, win } = prepararMiniplayer();
+  el['miniplayer-link'].value = 'https://youtu.be/dQw4w9WgXcQ';
   el['miniplayer-link-form'].disparar('submit');
+  const { players } = concluirApi(doc, win);
+  const player = players[0];
+
+  el['miniplayer-link'].value = 'https://www.youtube.com/playlist?list=PL1234567890';
+  el['miniplayer-link-form'].disparar('submit');
+  const playlist = player.chamadas.find(([nome]) => nome === 'loadPlaylist');
+  assert.deepEqual(playlist[1], {
+    list: 'PL1234567890',
+    listType: 'playlist',
+    index: 0,
+  });
+
+  el['miniplayer-link'].value = 'https://youtu.be/dQw4w9WgXcQ';
+  el['miniplayer-link-form'].disparar('submit');
+  const mixes = player.chamadas.filter(([nome]) => nome === 'loadPlaylist');
+  assert.deepEqual(mixes[1][1], {
+    list: 'RDdQw4w9WgXcQ',
+    listType: 'playlist',
+    index: 0,
+  });
+});
+
+test('se o mix falhar, toca o vídeo escolhido e avisa que não há fila', () => {
+  const { el, doc, win, instancia } = prepararMiniplayer();
+  el['miniplayer-link'].value = 'https://youtu.be/dQw4w9WgXcQ';
+  el['miniplayer-link-form'].disparar('submit');
+  const { players } = concluirApi(doc, win);
+  const player = players[0];
+
+  player.config.events.onError({ data: 150 });
+  assert.equal(instancia.estado.modo, 'video');
+  assert.equal(instancia.estado.mixFallback, true);
   assert.ok(player.chamadas.some(
     ([nome, id]) => nome === 'loadVideoById' && id === 'dQw4w9WgXcQ',
   ));
+  assert.match(el['miniplayer-status'].textContent, /sem fila/);
+
+  el['miniplayer-proxima'].disparar('click');
+  assert.match(el['miniplayer-status'].textContent, /vídeo único/);
+  assert.equal(
+    player.chamadas.filter(([nome]) => nome === 'nextVideo').length,
+    0,
+  );
 });
 
-test('controles alternam play, pausa, mudo, volume e próxima', () => {
+test('controles alternam play, pausa, mudo e volume', () => {
   const { el, doc, win } = prepararMiniplayer();
-  el['miniplayer-busca'].value = 'piano calmo';
-  el['miniplayer-busca-form'].disparar('submit');
+  el['miniplayer-link'].value = 'https://www.youtube.com/playlist?list=PL1234567890';
+  el['miniplayer-link-form'].disparar('submit');
   const { players } = concluirApi(doc, win);
   const player = players[0];
   player.config.events.onStateChange({ data: ESTADOS_PLAYER.TOCANDO });
@@ -416,69 +497,19 @@ test('controles alternam play, pausa, mudo, volume e próxima', () => {
   ));
   assert.ok(player.chamadas.some(([nome]) => nome === 'unMute'));
   assert.equal(el['miniplayer-mudo'].textContent, '🔊');
-
-  el['miniplayer-proxima'].disparar('click');
-  assert.ok(player.chamadas.some(([nome]) => nome === 'nextVideo'));
-});
-
-test('próxima fica indisponível para vídeo direto', () => {
-  const { el, doc, win } = prepararMiniplayer();
-  el['miniplayer-link'].value = 'dQw4w9WgXcQ';
-  el['miniplayer-link-form'].disparar('submit');
-  concluirApi(doc, win);
-
-  el['miniplayer-proxima'].disparar('click');
-  assert.match(el['miniplayer-status'].textContent, /depois de buscar/);
-});
-
-test('erro de vídeo incorporado agenda a próxima faixa em busca', () => {
-  const contexto = prepararMiniplayer();
-  const { el, doc, win } = contexto;
-  el['miniplayer-busca'].value = 'jazz';
-  el['miniplayer-busca-form'].disparar('submit');
-  const { players } = concluirApi(doc, win);
-  const player = players[0];
-
-  player.config.events.onError({ data: 101 });
-  assert.match(el['miniplayer-status'].textContent, /Tentando a próxima/);
-  assert.equal(contexto.instancia.estado.erros, 1);
-
-  contexto.executarProximo();
-  assert.ok(player.chamadas.some(([nome]) => nome === 'nextVideo'));
-});
-
-test('erros repetidos param o avanço automático após três tentativas', () => {
-  const contexto = prepararMiniplayer();
-  const { el, doc, win } = contexto;
-  el['miniplayer-busca'].value = 'jazz';
-  el['miniplayer-busca-form'].disparar('submit');
-  const { players } = concluirApi(doc, win);
-  const player = players[0];
-
-  for (let tentativa = 0; tentativa < 4; tentativa += 1) {
-    player.config.events.onError({ data: 100 });
-    contexto.executarProximo();
-  }
-
-  assert.equal(contexto.instancia.estado.erros, 3);
-  assert.match(el['miniplayer-status'].textContent, /Tente outra busca/);
-  assert.equal(
-    player.chamadas.filter(([nome]) => nome === 'nextVideo').length,
-    3,
-  );
 });
 
 test('link inválido e falha da API mostram orientação sem criar player', () => {
   const contexto = prepararMiniplayer();
-  const { el, doc, win } = contexto;
+  const { el, doc } = contexto;
 
   el['miniplayer-link'].value = 'https://example.com/video';
   el['miniplayer-link-form'].disparar('submit');
   assert.match(el['miniplayer-status'].textContent, /inválido/);
   assert.equal(doc.head.filhos.length, 0);
 
-  el['miniplayer-busca'].value = 'lofi';
-  el['miniplayer-busca-form'].disparar('submit');
+  el['miniplayer-link'].value = 'https://youtu.be/dQw4w9WgXcQ';
+  el['miniplayer-link-form'].disparar('submit');
   const script = doc.head.filhos[0];
   assert.ok(script);
   script.onerror();
@@ -486,11 +517,12 @@ test('link inválido e falha da API mostram orientação sem criar player', () =
   assert.equal(contexto.instancia.estado.apiCarregando, false);
 });
 
-test('o index.html contém a interface e carrega o miniplayer antes do app', () => {
+test('o index.html mantém apenas o campo de link e carrega o miniplayer', () => {
   const html = fs.readFileSync(path.join(RAIZ_ESTATICA, 'index.html'), 'utf8');
-  for (const id of ['miniplayer', 'miniplayer-yt', ...IDS]) {
+  for (const id of ['miniplayer', 'miniplayer-yt', 'miniplayer-link-form', ...IDS]) {
     assert.match(html, new RegExp(`id="${id}"`), `index.html deve ter #${id}`);
   }
+  assert.doesNotMatch(html, /miniplayer-busca/);
   const scripts = [...html.matchAll(/<script\s+src="([^"]+)"/g)]
     .map((match) => match[1].split('?')[0]);
   assert.ok(scripts.indexOf('miniplayer.js') >= 0);
