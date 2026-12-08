@@ -2059,6 +2059,7 @@ function criarCaixaVaiUmMultiplicacao(colunaGrade, el, ordemFoco) {
   const caixa = document.createElement('input');
   caixa.type = 'text';
   caixa.className = 'caixa-vai-um';
+  caixa.dataset.tipo = 'vaiUm';
   caixa.dataset.coluna = '1';
   caixa.maxLength = 1;
   caixa.inputMode = 'numeric';
@@ -2077,6 +2078,16 @@ function criarCaixaVaiUmMultiplicacao(colunaGrade, el, ordemFoco) {
     posicionarCursorNoFim(caixa);
     if (caixa.value !== '') {
       focarProximoMultiplicacao(el, ordemFoco, { tipo: 'vaiUm', coluna: 1 });
+    }
+  });
+
+  caixa.addEventListener('keydown', (evento) => {
+    if (tratarTeclaVaiUm(evento, { el, ordemFoco, indice: 1, caixa })) {
+      return;
+    }
+    if (evento.key === 'Enter') {
+      evento.preventDefault();
+      el.btnValidar.click();
     }
   });
 
@@ -6727,6 +6738,9 @@ if (typeof module !== 'undefined' && module.exports) {
     ordemFocoSoma,
     proximaColunaResultadoADireita,
     configurarEntradaResultado,
+    criarCaixaVaiUmMultiplicacao,
+    lerResultados,
+    lerResultadosLinha,
     configurarCampoFracao,
     configurarCamposFracaoResposta,
     ATRASO_AUTOAVANCO_FRACAO,

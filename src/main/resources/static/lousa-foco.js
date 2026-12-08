@@ -308,6 +308,7 @@
       } else if (indice > 0) {
         focarResultadoPorColuna(el, indice - 1);
       }
+      evento.preventDefault?.();
       return true;
     }
 
@@ -354,6 +355,7 @@
     const { el, ordemFoco, indice, caixa } = opcoes;
     if (evento.key === 'Backspace' && caixa && caixa.value === '') {
       focarNaOrdemFoco(el, ordemFoco, { tipo: 'vaiUm', coluna: indice }, -1);
+      evento.preventDefault?.();
       return true;
     }
     return false;
