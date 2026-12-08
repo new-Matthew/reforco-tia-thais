@@ -10,6 +10,8 @@ const {
   tratarTeclaResultado,
   lerResultados,
   comporResultado,
+  calcularVaiUmMultiplicacao,
+  multiplicacaoPrecisaCentena,
 } = require('../../main/resources/static/app.js');
 
 function campoInterativo(valor = '') {
@@ -173,7 +175,13 @@ test('multiplicação fácil: leitura usa data-coluna mesmo com DOM fora de orde
   assert.equal(comporResultado(lerResultados(el)), 126);
 });
 
-function montarMedioComTransporte() {
+function montarMedio({ numeroA, numeroB }) {
+  const transporteNecessario = calcularVaiUmMultiplicacao(numeroA, numeroB);
+  const precisaCentena = multiplicacaoPrecisaCentena(
+    numeroA,
+    numeroB,
+    transporteNecessario,
+  );
   const unidade = campoInterativo();
   const transporte = campoInterativo();
   const dezena = campoInterativo();
@@ -182,13 +190,18 @@ function montarMedioComTransporte() {
   transporte.dataset.coluna = '1';
   dezena.dataset.coluna = '1';
   centena.dataset.coluna = '2';
+
+  const mapa = {
+    '.resultado-input[data-coluna="0"]': unidade,
+    '.resultado-input[data-coluna="1"]': dezena,
+    '.resultado-input[data-coluna="2"]': centena,
+  };
+  if (transporteNecessario > 0) {
+    mapa['.caixa-vai-um[data-coluna="1"]'] = transporte;
+  }
+
   const el = {
-    conta: contaComCampos({
-      '.resultado-input[data-coluna="0"]': unidade,
-      '.caixa-vai-um[data-coluna="1"]': transporte,
-      '.resultado-input[data-coluna="1"]': dezena,
-      '.resultado-input[data-coluna="2"]': centena,
-    }),
+    conta: contaComCampos(mapa),
     btnValidar: {
       cliques: 0,
       click() {
@@ -196,7 +209,11 @@ function montarMedioComTransporte() {
       },
     },
   };
-  const ordemFoco = ordemFocoMultiplicacao(3, true, true);
+  const ordemFoco = ordemFocoMultiplicacao(
+    3,
+    transporteNecessario > 0,
+    precisaCentena,
+  );
   const contexto = {
     el,
     ordemFoco,
@@ -210,85 +227,183 @@ function montarMedioComTransporte() {
   configurarEntradaResultado(dezena, 1, contexto);
   configurarEntradaResultado(centena, 2, contexto);
 
-  const documentOriginal = global.document;
-  global.document = {
-    createElement: () => transporte,
-  };
-  try {
-    criarCaixaVaiUmMultiplicacao(6, el, ordemFoco);
-  } finally {
-    global.document = documentOriginal;
+  if (transporteNecessario > 0) {
+    const documentOriginal = global.document;
+    global.document = {
+      createElement: () => transporte,
+    };
+    try {
+      criarCaixaVaiUmMultiplicacao(6, el, ordemFoco);
+    } finally {
+      global.document = documentOriginal;
+    }
   }
 
+  const digitar = (campo, valor) => {
+    campo.value = valor;
+    campo.disparar('input');
+  };
+
   return {
-    unidade, transporte, dezena, centena, el, ordemFoco,
+    unidade,
+    transporte,
+    dezena,
+    centena,
+    el,
+    ordemFoco,
+    precisaCentena,
+    transporteNecessario,
+    digitar,
   };
 }
 
-test('multiplicação média: unidade -> transporte -> dezena -> centena', () => {
-  const {
-    unidade, transporte, dezena, centena, el,
-  } = montarMedioComTransporte();
+test('multiplicação média: 54 × 2 precisa de centena e unidade avança para a centena', () => {
+  const conta = montarMedio({ numeroA: 54, numeroB: 2 });
 
-  unidade.value = '6';
-  unidade.disparar('input');
-  assert.equal(transporte.focado, true);
+  assert.equal(conta.transporteNecessario, 0);
+  assert.equal(conta.precisaCentena, true);
+  assert.deepEqual(conta.ordemFoco, [
+    { tipo: 'resultado', coluna: 0 },
+    { tipo: 'resultado', coluna: 2 },
+    { tipo: 'resultado', coluna: 1 },
+  ]);
 
-  transporte.value = '1';
-  transporte.disparar('input');
-  assert.equal(dezena.focado, true);
+  conta.digitar(conta.unidade, '8');
+  assert.equal(conta.centena.focado, true);
+  assert.equal(conta.dezena.focado, false);
 
-  dezena.value = '2';
-  dezena.disparar('input');
-  assert.equal(centena.focado, true);
+  conta.digitar(conta.centena, '1');
+  assert.equal(conta.dezena.focado, true);
 
-  centena.value = '1';
-  centena.disparar('input');
-
-  assert.equal(comporResultado(lerResultados(el)), 126);
+  conta.digitar(conta.dezena, '0');
+  assert.equal(comporResultado(lerResultados(conta.el)), 108);
 });
 
-test('multiplicação média: Backspace volta centena -> dezena -> transporte -> unidade', () => {
-  const {
-    unidade, transporte, dezena, centena, el, ordemFoco,
-  } = montarMedioComTransporte();
+test('multiplicação média: 32 × 2 não precisa de centena e unidade avança para a dezena', () => {
+  const conta = montarMedio({ numeroA: 32, numeroB: 2 });
+
+  assert.equal(conta.transporteNecessario, 0);
+  assert.equal(conta.precisaCentena, false);
+  assert.deepEqual(conta.ordemFoco, [
+    { tipo: 'resultado', coluna: 0 },
+    { tipo: 'resultado', coluna: 1 },
+  ]);
+
+  conta.digitar(conta.unidade, '4');
+  assert.equal(conta.dezena.focado, true);
+  assert.equal(conta.centena.focado, false);
+
+  conta.digitar(conta.dezena, '6');
+  assert.equal(comporResultado(lerResultados(conta.el)), 64);
+});
+
+test('multiplicação média: 68 × 2 com transporte também prioriza a centena', () => {
+  const conta = montarMedio({ numeroA: 68, numeroB: 2 });
+
+  assert.equal(conta.transporteNecessario, 1);
+  assert.equal(conta.precisaCentena, true);
+  assert.deepEqual(conta.ordemFoco, [
+    { tipo: 'resultado', coluna: 0 },
+    { tipo: 'resultado', coluna: 2 },
+    { tipo: 'vaiUm', coluna: 1 },
+    { tipo: 'resultado', coluna: 1 },
+  ]);
+
+  conta.digitar(conta.unidade, '6');
+  assert.equal(conta.centena.focado, true);
+
+  conta.digitar(conta.centena, '1');
+  assert.equal(conta.transporte.focado, true);
+
+  conta.digitar(conta.transporte, '1');
+  assert.equal(conta.dezena.focado, true);
+
+  conta.digitar(conta.dezena, '3');
+  assert.equal(comporResultado(lerResultados(conta.el)), 136);
+});
+
+test('multiplicação média: Backspace volta dezena -> centena -> unidade', () => {
+  const conta = montarMedio({ numeroA: 54, numeroB: 2 });
   let prevencoes = 0;
   const evento = (key) => ({ key, preventDefault() { prevencoes += 1; } });
 
   assert.equal(
     tratarTeclaResultado(evento('Backspace'), {
-      el, ordemFoco, indice: 2, colunas: 3, usarOrdemFoco: true, campo: centena,
+      el: conta.el,
+      ordemFoco: conta.ordemFoco,
+      indice: 1,
+      colunas: 3,
+      usarOrdemFoco: true,
+      campo: conta.dezena,
     }),
     true,
   );
-  assert.equal(dezena.focado, true);
+  assert.equal(conta.centena.focado, true);
 
   assert.equal(
     tratarTeclaResultado(evento('Backspace'), {
-      el, ordemFoco, indice: 1, colunas: 3, usarOrdemFoco: true, campo: dezena,
+      el: conta.el,
+      ordemFoco: conta.ordemFoco,
+      indice: 2,
+      colunas: 3,
+      usarOrdemFoco: true,
+      campo: conta.centena,
     }),
     true,
   );
-  assert.equal(transporte.focado, true);
+  assert.equal(conta.unidade.focado, true);
+  assert.equal(prevencoes, 2);
+});
 
-  dezena.focado = false;
-  transporte.value = '';
-  transporte.disparar('keydown', evento('Backspace'));
-  assert.equal(unidade.focado, true);
+test('multiplicação média: Backspace volta dezena -> transporte -> centena -> unidade', () => {
+  const conta = montarMedio({ numeroA: 68, numeroB: 2 });
+  let prevencoes = 0;
+  const evento = (key) => ({ key, preventDefault() { prevencoes += 1; } });
+
+  assert.equal(
+    tratarTeclaResultado(evento('Backspace'), {
+      el: conta.el,
+      ordemFoco: conta.ordemFoco,
+      indice: 1,
+      colunas: 3,
+      usarOrdemFoco: true,
+      campo: conta.dezena,
+    }),
+    true,
+  );
+  assert.equal(conta.transporte.focado, true);
+
+  conta.centena.focado = false;
+  conta.transporte.value = '';
+  conta.transporte.disparar('keydown', evento('Backspace'));
+  assert.equal(conta.centena.focado, true);
+
+  assert.equal(
+    tratarTeclaResultado(evento('Backspace'), {
+      el: conta.el,
+      ordemFoco: conta.ordemFoco,
+      indice: 2,
+      colunas: 3,
+      usarOrdemFoco: true,
+      campo: conta.centena,
+    }),
+    true,
+  );
+  assert.equal(conta.unidade.focado, true);
   assert.equal(prevencoes, 3);
 });
 
 test('multiplicação média: Enter no transporte valida a resposta', () => {
-  const { transporte, el } = montarMedioComTransporte();
+  const conta = montarMedio({ numeroA: 68, numeroB: 2 });
   let prevencoes = 0;
 
-  transporte.disparar('keydown', {
+  conta.transporte.disparar('keydown', {
     key: 'Enter',
     preventDefault() {
       prevencoes += 1;
     },
   });
 
-  assert.equal(el.btnValidar.cliques, 1);
+  assert.equal(conta.el.btnValidar.cliques, 1);
   assert.equal(prevencoes, 1);
 });

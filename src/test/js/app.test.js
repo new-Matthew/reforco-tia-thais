@@ -2447,17 +2447,17 @@ test('ordemFocoMultiplicacao no nível médio coloca o transporte antes da dezen
   ]);
 });
 
-test('ordemFocoMultiplicacao no nível médio mantém dezena antes da centena', () => {
+test('ordemFocoMultiplicacao no nível médio coloca a centena antes da dezena quando necessária', () => {
   assert.deepEqual(ordemFocoMultiplicacao(3, false, true), [
     { tipo: 'resultado', coluna: 0 },
-    { tipo: 'resultado', coluna: 1 },
     { tipo: 'resultado', coluna: 2 },
+    { tipo: 'resultado', coluna: 1 },
   ]);
   assert.deepEqual(ordemFocoMultiplicacao(3, true, true), [
     { tipo: 'resultado', coluna: 0 },
+    { tipo: 'resultado', coluna: 2 },
     { tipo: 'vaiUm', coluna: 1 },
     { tipo: 'resultado', coluna: 1 },
-    { tipo: 'resultado', coluna: 2 },
   ]);
 });
 
@@ -2527,7 +2527,7 @@ test('multiplicação fácil mantém o dígito na casa escolhida nas duas direç
   assert.equal(comporResultado([conta.unidade.value, conta.dezena.value]), 24);
 });
 
-test('multiplicação média preenche a unidade antes da centena sem inverter as casas', () => {
+test('multiplicação média preenche a unidade, a centena e a dezena sem inverter as casas', () => {
   const criarCampoComEventos = (valor = '') => ({
     value: valor,
     focado: false,
@@ -2581,13 +2581,13 @@ test('multiplicação média preenche a unidade antes da centena sem inverter as
   let conta = montarConta();
   conta.digitar(conta.unidade, '6');
   assert.equal(conta.unidade.value, '6');
-  assert.equal(conta.dezena.focado, true);
-  assert.equal(conta.centena.focado, false);
-  assert.deepEqual(conta.unidade.selecoes.at(-1), [1, 1]);
-  conta.digitar(conta.dezena, '2');
-  assert.equal(conta.dezena.value, '2');
+  assert.equal(conta.dezena.focado, false);
   assert.equal(conta.centena.focado, true);
+  assert.deepEqual(conta.unidade.selecoes.at(-1), [1, 1]);
   conta.digitar(conta.centena, '1');
+  assert.equal(conta.centena.value, '1');
+  assert.equal(conta.dezena.focado, true);
+  conta.digitar(conta.dezena, '2');
   assert.equal(conta.valor(), 126);
 
   conta = montarConta();
@@ -2646,7 +2646,7 @@ test('proximoFocoMultiplicacao no nível médio segue a ordem natural das casas'
       ['resultado:0'],
       false,
     ),
-    dezena,
+    centena,
   );
   assert.deepEqual(
     proximoFocoMultiplicacao(
@@ -2660,11 +2660,11 @@ test('proximoFocoMultiplicacao no nível médio segue a ordem natural das casas'
   assert.deepEqual(
     proximoFocoMultiplicacao(
       ordemFocoMultiplicacao(3, false, true),
-      dezena,
-      ['resultado:0', 'resultado:1'],
+      centena,
+      ['resultado:0', 'resultado:2'],
       false,
     ),
-    centena,
+    dezena,
   );
   assert.deepEqual(
     proximoFocoMultiplicacao(
@@ -2674,6 +2674,24 @@ test('proximoFocoMultiplicacao no nível médio segue a ordem natural das casas'
       false,
     ),
     dezena,
+  );
+  assert.deepEqual(
+    proximoFocoMultiplicacao(
+      ordemFocoMultiplicacao(3, true, true),
+      unidade,
+      ['resultado:0'],
+      false,
+    ),
+    centena,
+  );
+  assert.deepEqual(
+    proximoFocoMultiplicacao(
+      ordemFocoMultiplicacao(3, true, true),
+      centena,
+      ['resultado:0', 'resultado:2'],
+      false,
+    ),
+    vaiUm,
   );
   assert.equal(
     proximoFocoMultiplicacao(
@@ -2731,8 +2749,8 @@ test('focarProximoMultiplicacao permite começar pela unidade no nível fácil',
   assert.equal(dezena.focado, true);
 });
 
-test('foco da multiplicação média percorre unidade, transporte, dezena e centena', () => {
-  const unidade = campoFalso('2');
+test('foco da multiplicação média percorre unidade, centena, transporte e dezena', () => {
+  const unidade = campoFalso('6');
   const transporte = campoFalso('');
   const dezena = campoFalso('');
   const centena = campoFalso('');
@@ -2750,6 +2768,13 @@ test('foco da multiplicação média percorre unidade, transporte, dezena e cent
     focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 0 }),
     true,
   );
+  assert.equal(centena.focado, true);
+
+  centena.value = '1';
+  assert.equal(
+    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 2 }),
+    true,
+  );
   assert.equal(transporte.focado, true);
 
   transporte.value = '1';
@@ -2759,18 +2784,12 @@ test('foco da multiplicação média percorre unidade, transporte, dezena e cent
   );
   assert.equal(dezena.focado, true);
 
-  dezena.value = '0';
+  dezena.value = '3';
   assert.equal(
     focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 1 }),
-    true,
-  );
-  assert.equal(centena.focado, true);
-
-  centena.value = '1';
-  assert.equal(
-    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 2 }),
     false,
   );
+  assert.equal(comporResultado([unidade.value, dezena.value, centena.value]), 136);
 });
 
 test('foco da multiplicação média permite começar pela dezena sem saltar para a centena', () => {
@@ -3754,7 +3773,7 @@ test('tratarTeclaResultado volta um passo do fluxo no Backspace vazio', () => {
   assert.equal(unidade.focado, true);
 });
 
-test('tratarTeclaResultado na multiplicação média volta da centena para a dezena e depois para a unidade', () => {
+test('tratarTeclaResultado na multiplicação média volta da dezena para a centena e depois para a unidade', () => {
   const unidade = campoFalso('');
   const dezena = campoFalso('');
   const centena = campoFalso('');
@@ -3767,19 +3786,19 @@ test('tratarTeclaResultado na multiplicação média volta da centena para a dez
   };
   const ordem = ordemFocoMultiplicacao(3, false, true);
 
-  const daCentena = tratarTeclaResultado(
-    { key: 'Backspace', preventDefault() {} },
-    { el, ordemFoco: ordem, indice: 2, colunas: 3, usarOrdemFoco: true, campo: centena },
-  );
-  assert.equal(daCentena, true);
-  assert.equal(dezena.focado, true);
-  assert.equal(centena.focado, false);
-
   const daDezena = tratarTeclaResultado(
     { key: 'Backspace', preventDefault() {} },
     { el, ordemFoco: ordem, indice: 1, colunas: 3, usarOrdemFoco: true, campo: dezena },
   );
   assert.equal(daDezena, true);
+  assert.equal(centena.focado, true);
+  assert.equal(dezena.focado, false);
+
+  const daCentena = tratarTeclaResultado(
+    { key: 'Backspace', preventDefault() {} },
+    { el, ordemFoco: ordem, indice: 2, colunas: 3, usarOrdemFoco: true, campo: centena },
+  );
+  assert.equal(daCentena, true);
   assert.equal(unidade.focado, true);
 });
 
