@@ -2447,7 +2447,7 @@ test('ordemFocoMultiplicacao no nível médio coloca o transporte antes da dezen
   ]);
 });
 
-test('ordemFocoMultiplicacao no nível médio coloca a centena antes da dezena quando necessária', () => {
+test('ordemFocoMultiplicacao no nível médio coloca o transporte após a unidade e a centena antes da dezena', () => {
   assert.deepEqual(ordemFocoMultiplicacao(3, false, true), [
     { tipo: 'resultado', coluna: 0 },
     { tipo: 'resultado', coluna: 2 },
@@ -2455,8 +2455,8 @@ test('ordemFocoMultiplicacao no nível médio coloca a centena antes da dezena q
   ]);
   assert.deepEqual(ordemFocoMultiplicacao(3, true, true), [
     { tipo: 'resultado', coluna: 0 },
-    { tipo: 'resultado', coluna: 2 },
     { tipo: 'vaiUm', coluna: 1 },
+    { tipo: 'resultado', coluna: 2 },
     { tipo: 'resultado', coluna: 1 },
   ]);
 });
@@ -2682,6 +2682,15 @@ test('proximoFocoMultiplicacao no nível médio segue a ordem natural das casas'
       ['resultado:0'],
       false,
     ),
+    vaiUm,
+  );
+  assert.deepEqual(
+    proximoFocoMultiplicacao(
+      ordemFocoMultiplicacao(3, true, true),
+      vaiUm,
+      ['resultado:0', 'vaiUm:1'],
+      false,
+    ),
     centena,
   );
   assert.deepEqual(
@@ -2691,7 +2700,7 @@ test('proximoFocoMultiplicacao no nível médio segue a ordem natural das casas'
       ['resultado:0', 'resultado:2'],
       false,
     ),
-    vaiUm,
+    dezena,
   );
   assert.equal(
     proximoFocoMultiplicacao(
@@ -2749,8 +2758,8 @@ test('focarProximoMultiplicacao permite começar pela unidade no nível fácil',
   assert.equal(dezena.focado, true);
 });
 
-test('foco da multiplicação média percorre unidade, centena, transporte e dezena', () => {
-  const unidade = campoFalso('6');
+test('foco da multiplicação média percorre unidade, transporte, centena e dezena', () => {
+  const unidade = campoFalso('4');
   const transporte = campoFalso('');
   const dezena = campoFalso('');
   const centena = campoFalso('');
@@ -2768,28 +2777,28 @@ test('foco da multiplicação média percorre unidade, centena, transporte e dez
     focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 0 }),
     true,
   );
-  assert.equal(centena.focado, true);
-
-  centena.value = '1';
-  assert.equal(
-    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 2 }),
-    true,
-  );
   assert.equal(transporte.focado, true);
 
-  transporte.value = '1';
+  transporte.value = '2';
   assert.equal(
     focarProximoMultiplicacao(el, ordem, { tipo: 'vaiUm', coluna: 1 }),
     true,
   );
+  assert.equal(centena.focado, true);
+
+  centena.value = '2';
+  assert.equal(
+    focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 2 }),
+    true,
+  );
   assert.equal(dezena.focado, true);
 
-  dezena.value = '3';
+  dezena.value = '0';
   assert.equal(
     focarProximoMultiplicacao(el, ordem, { tipo: 'resultado', coluna: 1 }),
     false,
   );
-  assert.equal(comporResultado([unidade.value, dezena.value, centena.value]), 136);
+  assert.equal(comporResultado([unidade.value, dezena.value, centena.value]), 204);
 });
 
 test('foco da multiplicação média permite começar pela dezena sem saltar para a centena', () => {

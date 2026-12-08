@@ -297,29 +297,50 @@ test('multiplicação média: 32 × 2 não precisa de centena e unidade avança 
   assert.equal(comporResultado(lerResultados(conta.el)), 64);
 });
 
-test('multiplicação média: 68 × 2 com transporte também prioriza a centena', () => {
-  const conta = montarMedio({ numeroA: 68, numeroB: 2 });
+test('multiplicação média: 34 × 6 com transporte e centena segue unidade -> vaiUm -> centena -> dezena', () => {
+  const conta = montarMedio({ numeroA: 34, numeroB: 6 });
 
-  assert.equal(conta.transporteNecessario, 1);
+  assert.equal(conta.transporteNecessario, 2);
   assert.equal(conta.precisaCentena, true);
   assert.deepEqual(conta.ordemFoco, [
     { tipo: 'resultado', coluna: 0 },
+    { tipo: 'vaiUm', coluna: 1 },
     { tipo: 'resultado', coluna: 2 },
+    { tipo: 'resultado', coluna: 1 },
+  ]);
+
+  conta.digitar(conta.unidade, '4');
+  assert.equal(conta.transporte.focado, true);
+
+  conta.digitar(conta.transporte, '2');
+  assert.equal(conta.centena.focado, true);
+
+  conta.digitar(conta.centena, '2');
+  assert.equal(conta.dezena.focado, true);
+
+  conta.digitar(conta.dezena, '0');
+  assert.equal(comporResultado(lerResultados(conta.el)), 204);
+});
+
+test('multiplicação média: 16 × 2 com transporte e sem centena segue unidade -> vaiUm -> dezena', () => {
+  const conta = montarMedio({ numeroA: 16, numeroB: 2 });
+
+  assert.equal(conta.transporteNecessario, 1);
+  assert.equal(conta.precisaCentena, false);
+  assert.deepEqual(conta.ordemFoco, [
+    { tipo: 'resultado', coluna: 0 },
     { tipo: 'vaiUm', coluna: 1 },
     { tipo: 'resultado', coluna: 1 },
   ]);
 
-  conta.digitar(conta.unidade, '6');
-  assert.equal(conta.centena.focado, true);
-
-  conta.digitar(conta.centena, '1');
+  conta.digitar(conta.unidade, '2');
   assert.equal(conta.transporte.focado, true);
 
   conta.digitar(conta.transporte, '1');
   assert.equal(conta.dezena.focado, true);
 
   conta.digitar(conta.dezena, '3');
-  assert.equal(comporResultado(lerResultados(conta.el)), 136);
+  assert.equal(comporResultado(lerResultados(conta.el)), 32);
 });
 
 test('multiplicação média: Backspace volta dezena -> centena -> unidade', () => {
@@ -355,8 +376,8 @@ test('multiplicação média: Backspace volta dezena -> centena -> unidade', () 
   assert.equal(prevencoes, 2);
 });
 
-test('multiplicação média: Backspace volta dezena -> transporte -> centena -> unidade', () => {
-  const conta = montarMedio({ numeroA: 68, numeroB: 2 });
+test('multiplicação média: Backspace volta dezena -> centena -> transporte -> unidade', () => {
+  const conta = montarMedio({ numeroA: 34, numeroB: 6 });
   let prevencoes = 0;
   const evento = (key) => ({ key, preventDefault() { prevencoes += 1; } });
 
@@ -371,11 +392,6 @@ test('multiplicação média: Backspace volta dezena -> transporte -> centena ->
     }),
     true,
   );
-  assert.equal(conta.transporte.focado, true);
-
-  conta.centena.focado = false;
-  conta.transporte.value = '';
-  conta.transporte.disparar('keydown', evento('Backspace'));
   assert.equal(conta.centena.focado, true);
 
   assert.equal(
@@ -389,12 +405,17 @@ test('multiplicação média: Backspace volta dezena -> transporte -> centena ->
     }),
     true,
   );
+  assert.equal(conta.transporte.focado, true);
+
+  conta.unidade.focado = false;
+  conta.transporte.value = '';
+  conta.transporte.disparar('keydown', evento('Backspace'));
   assert.equal(conta.unidade.focado, true);
   assert.equal(prevencoes, 3);
 });
 
 test('multiplicação média: Enter no transporte valida a resposta', () => {
-  const conta = montarMedio({ numeroA: 68, numeroB: 2 });
+  const conta = montarMedio({ numeroA: 34, numeroB: 6 });
   let prevencoes = 0;
 
   conta.transporte.disparar('keydown', {

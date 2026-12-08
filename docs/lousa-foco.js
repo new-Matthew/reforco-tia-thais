@@ -51,11 +51,11 @@
       return ordem;
     }
 
-    if (vaiParaCentena) {
-      ordem.push({ tipo: 'resultado', coluna: 2 });
-    }
     if (temVaiUm) {
       ordem.push({ tipo: 'vaiUm', coluna: 1 });
+    }
+    if (vaiParaCentena) {
+      ordem.push({ tipo: 'resultado', coluna: 2 });
     }
     ordem.push({ tipo: 'resultado', coluna: 1 });
     for (let indice = 3; indice < quantidade; indice += 1) {
