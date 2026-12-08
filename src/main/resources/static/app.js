@@ -249,6 +249,177 @@ function ehMultiplicacaoGuiada(questao) {
 }
 
 /*
+ * Tabuada contextual de apoio da multiplicação: mostra somente a tabuada do
+ * fator relevante da etapa atual, sempre recolhida até o aluno clicar no chip.
+ */
+function normalizarFatorTabuada(fator) {
+  const numero = Math.trunc(Number(fator));
+  return Number.isFinite(numero) && numero >= 1 && numero <= 99 ? numero : null;
+}
+
+function linhasTabuada(fator) {
+  const numero = normalizarFatorTabuada(fator);
+  if (numero === null) {
+    return [];
+  }
+  return Array.from({ length: 10 }, (_, indice) => {
+    const multiplicador = indice + 1;
+    const produto = numero * multiplicador;
+    return {
+      multiplicador,
+      produto,
+      texto: numero + ' × ' + multiplicador + ' = ' + produto,
+    };
+  });
+}
+
+function fatorTabuadaEtapaMultiplicacao(numeroB, linha) {
+  const b = Math.abs(Math.trunc(Number(numeroB) || 0));
+  const unidade = b % 10;
+  const dezena = Math.floor(b / 10) % 10;
+  if (linha === 'resultadoDezena' || linha === 'carryDezena') {
+    return dezena > 0 ? dezena : unidade;
+  }
+  if (linha === 'resultadoSoma' || linha === 'carrySoma') {
+    return null;
+  }
+  return unidade > 0 ? unidade : dezena;
+}
+
+function grupoEtapaTabuadaMultiplicacao(linha) {
+  if (linha === 'resultadoDezena' || linha === 'carryDezena') {
+    return 'dezena';
+  }
+  if (linha === 'resultadoSoma' || linha === 'carrySoma') {
+    return 'soma';
+  }
+  return 'unidade';
+}
+
+function criarTabuadaApoio() {
+  const container = document.createElement('aside');
+  container.className = 'tabuada-apoio';
+  container.hidden = true;
+
+  const botao = document.createElement('button');
+  botao.type = 'button';
+  botao.className = 'tabuada-chip';
+  botao.setAttribute('aria-expanded', 'false');
+
+  const painel = document.createElement('div');
+  painel.className = 'tabuada-painel';
+  painel.hidden = true;
+
+  const grade = document.createElement('div');
+  grade.className = 'tabuada-grade';
+  painel.appendChild(grade);
+
+  let fatorAtual = null;
+  let chaveAtual = null;
+
+  const atualizarRotulo = () => {
+    const acao = painel.hidden ? 'Ver' : 'Fechar';
+    botao.textContent = acao + ' tabuada do ' + fatorAtual;
+    botao.setAttribute('aria-expanded', String(!painel.hidden));
+  };
+
+  const preencherGrade = (fator) => {
+    grade.textContent = '';
+    linhasTabuada(fator).forEach((linha) => {
+      const item = document.createElement('span');
+      item.className = 'tabuada-item';
+      item.textContent = linha.texto;
+      grade.appendChild(item);
+    });
+  };
+
+  const alternar = () => {
+    if (fatorAtual === null) {
+      return;
+    }
+    painel.hidden = !painel.hidden;
+    if (!painel.hidden) {
+      preencherGrade(fatorAtual);
+    }
+    atualizarRotulo();
+  };
+
+  botao.addEventListener('click', alternar);
+
+  const atualizar = ({ fator, visivel = true, chaveEtapa = '' } = {}) => {
+    const novo = normalizarFatorTabuada(fator);
+    if (!visivel || novo === null) {
+      container.hidden = true;
+      painel.hidden = true;
+      fatorAtual = null;
+      chaveAtual = null;
+      botao.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const mudouFator = fatorAtual !== novo;
+    const mudouEtapa = chaveAtual !== chaveEtapa;
+    fatorAtual = novo;
+    chaveAtual = chaveEtapa;
+    container.hidden = false;
+    if (mudouFator || mudouEtapa) {
+      painel.hidden = true;
+      preencherGrade(novo);
+    }
+    atualizarRotulo();
+  };
+
+  container.append(botao, painel);
+  return {
+    elemento: container,
+    botao,
+    painel,
+    grade,
+    atualizar,
+    estaAberto: () => !painel.hidden,
+  };
+}
+
+function montarTabuadaMultiplicacaoGuiada(el, questao, linhaSuporte) {
+  const tabuada = criarTabuadaApoio();
+  tabuada.elemento.style.gridColumn = '1 / -1';
+  if (Number.isInteger(linhaSuporte)) {
+    tabuada.elemento.style.gridRow = String(linhaSuporte);
+  }
+  el.conta.appendChild(tabuada.elemento);
+
+  const b = Math.abs(Math.trunc(Number(questao.numeroB) || 0));
+  const unidade = b % 10;
+  const dezena = Math.floor(b / 10) % 10;
+  let fatorAtual = unidade > 0 ? unidade : dezena;
+  tabuada.atualizar({ fator: fatorAtual, chaveEtapa: 'unidade' });
+
+  const atualizar = () => {
+    const ativo = typeof document !== 'undefined' ? document.activeElement : null;
+    if (!ativo || !el.conta.contains(ativo)) {
+      return;
+    }
+    const linha = ativo.dataset?.linha;
+    if (!linha) {
+      return;
+    }
+    const grupo = grupoEtapaTabuadaMultiplicacao(linha);
+    if (grupo === 'soma') {
+      tabuada.atualizar({ fator: fatorAtual, chaveEtapa: grupo });
+      return;
+    }
+    const fator = fatorTabuadaEtapaMultiplicacao(questao.numeroB, linha);
+    if (fator !== null) {
+      fatorAtual = fator;
+      tabuada.atualizar({ fator: fatorAtual, chaveEtapa: grupo });
+    }
+  };
+
+  el.conta.addEventListener('focusin', atualizar);
+  el.__tabuadaMultiplicacaoListener = atualizar;
+  return tabuada;
+}
+
+/*
  * Executa a multiplicação de um número por um algarismo e devolve os dígitos
  * do produto (da unidade para a esquerda) e os transportes de cada coluna.
  * O transporte da última coluna vira o dígito mais à esquerda do produto.
@@ -3246,6 +3417,10 @@ function esconderPlaceholder(el) {
 
 function renderConta(estado, el) {
   const questao = estado.questao;
+  if (typeof el.__tabuadaMultiplicacaoListener === 'function') {
+    el.conta.removeEventListener('focusin', el.__tabuadaMultiplicacaoListener);
+    el.__tabuadaMultiplicacaoListener = null;
+  }
   const divisao = questao.operacao === 'DIVISAO';
   const fracao = ehFracao(questao);
   const multiplicacaoDificil = ehMultiplicacaoDificil(questao);
@@ -3429,6 +3604,13 @@ function renderConta(estado, el) {
         focarItemOrdem(el, primeiro);
       }
     }, 0);
+  }
+
+  if (multiplicacao) {
+    const tabuada = criarTabuadaApoio();
+    tabuada.elemento.style.gridColumn = '1 / -1';
+    el.conta.appendChild(tabuada.elemento);
+    tabuada.atualizar({ fator: questao.numeroB, chaveEtapa: 'simples' });
   }
 }
 
@@ -3898,6 +4080,12 @@ function renderMultiplicacaoDificil(estado, el) {
       }
     }, 0);
   }
+
+  montarTabuadaMultiplicacaoGuiada(
+    el,
+    estado.questao,
+    linhas.resultadoSoma + 1,
+  );
 }
 
 function criarCelulaOperandoMultiplicacaoDecimal(
@@ -4333,6 +4521,12 @@ function renderMultiplicacaoDecimal(estado, el) {
       }
     }, 0);
   }
+
+  montarTabuadaMultiplicacaoGuiada(
+    el,
+    estado.questao,
+    linhas.resultadoSoma + 2,
+  );
 }
 
 function criarCaixaVaiUmSoma(indice, colunaGrade, el, ordemFoco, rotulo) {
@@ -5725,7 +5919,8 @@ function renderFracaoMedia(estado, el) {
     }, { comSetas: true });
     conversoes.append(rascunhoA.elemento, rascunhoB.elemento);
   }
-  conteudo2.append(instrucao2, conversoes);
+  const tabuadaConversao = criarTabuadaApoio();
+  conteudo2.append(instrucao2, conversoes, tabuadaConversao.elemento);
   painel2.append(bloqueio2, conteudo2);
 
   const painel3 = document.createElement('section');
@@ -5846,6 +6041,12 @@ function renderFracaoMedia(estado, el) {
       campoNumerador,
       campoDenominador,
       equivalentes,
+    });
+    const conversaoAtiva = resultado.avaliacao?.pendente?.fracao || 'A';
+    tabuadaConversao.atualizar({
+      fator: equivalentes ? equivalentes['fator' + conversaoAtiva] : null,
+      visivel: Boolean(resultado.passo1 && !resultado.passo2),
+      chaveEtapa: 'conversao-' + conversaoAtiva,
     });
     const liberouPasso2 = resultado.passo1 && !passo1Concluido;
     const liberouPasso3 = resultado.passo2 && !passo2Concluido;
@@ -6127,7 +6328,8 @@ function renderFracaoDificil(estado, el) {
       conversoes.appendChild(rascunho.elemento);
     });
   }
-  conteudo2.append(instrucao2, conversoes);
+  const tabuadaConversao = criarTabuadaApoio();
+  conteudo2.append(instrucao2, conversoes, tabuadaConversao.elemento);
   painel2.append(bloqueio2, conteudo2);
 
   const painel3 = document.createElement('section');
@@ -6297,6 +6499,12 @@ function renderFracaoDificil(estado, el) {
       campoNumerador,
       campoDenominador,
       barraResultado,
+    });
+    const conversaoAtiva = resultado.conversoes?.pendente?.fracao || 'A';
+    tabuadaConversao.atualizar({
+      fator: equivalentes ? equivalentes['fator' + conversaoAtiva] : null,
+      visivel: Boolean(resultado.passo1 && !resultado.passo2),
+      chaveEtapa: 'conversao-' + conversaoAtiva,
     });
     const liberouPasso2 = resultado.passo1 && !passo1Concluido;
     const liberouPasso3 = resultado.passo2 && !passo2Concluido;
@@ -8894,6 +9102,11 @@ if (typeof module !== 'undefined' && module.exports) {
     ehMultiplicacaoDificil,
     ehMultiplicacaoDecimal,
     ehMultiplicacaoGuiada,
+    normalizarFatorTabuada,
+    linhasTabuada,
+    fatorTabuadaEtapaMultiplicacao,
+    grupoEtapaTabuadaMultiplicacao,
+    criarTabuadaApoio,
     casasDecimaisMultiplicacao,
     digitosParteInteiraEscalada,
     montarModeloMultiplicacaoDecimal,

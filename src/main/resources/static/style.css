@@ -1719,6 +1719,86 @@ h1 {
   border-color: var(--azul);
 }
 
+/* ------------------- Tabuada contextual da multiplicação ---------------- */
+
+.tabuada-apoio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.tabuada-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 2px solid var(--tema-borda);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--tema-texto);
+  font-family: 'Nunito', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(36, 59, 83, 0.12);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
+}
+
+.tabuada-chip:hover {
+  border-color: var(--tema-cor);
+  background: color-mix(in srgb, var(--tema-cor-clara) 22%, #ffffff);
+}
+
+.tabuada-chip:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 0 rgba(36, 59, 83, 0.18);
+}
+
+.tabuada-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--tema-foco);
+}
+
+.tabuada-painel {
+  width: min(100%, 360px);
+  padding: 12px;
+  border: 2px solid var(--tema-borda);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: inset 0 -3px 0 rgba(36, 59, 83, 0.06);
+}
+
+.tabuada-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+.tabuada-item {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tema-cor-clara) 30%, #ffffff);
+  color: var(--tema-texto);
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .tabuada-grade {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ------------------------------- Ações ---------------------------------- */
 
 .acoes {
