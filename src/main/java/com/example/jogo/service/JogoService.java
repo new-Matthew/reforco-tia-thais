@@ -97,11 +97,11 @@ public class JogoService {
         if (tipoNumero == null) {
             throw new IllegalArgumentException("O tipo de número é obrigatório.");
         }
-        if (tipoNumero == TipoNumero.FRACOES) {
-            if (operacao != Operacao.SOMA) {
-                throw new IllegalArgumentException(
-                        "Frações estão disponíveis apenas na adição.");
-            }
+        if (tipoNumero == TipoNumero.FRACOES
+                && operacao != Operacao.SOMA
+                && operacao != Operacao.SUBTRACAO) {
+            throw new IllegalArgumentException(
+                    "Frações estão disponíveis apenas na adição e subtração.");
         }
 
         return switch (operacao) {
@@ -116,9 +116,11 @@ public class JogoService {
                 case DECIMAIS -> gerarSomaDecimal(operacao, dificuldade);
                 default -> gerarSoma(operacao, dificuldade);
             };
-            case SUBTRACAO -> tipoNumero == TipoNumero.DECIMAIS
-                    ? gerarSubtracaoDecimal(operacao, dificuldade)
-                    : gerarSubtracao(operacao, dificuldade);
+            case SUBTRACAO -> switch (tipoNumero) {
+                case FRACOES -> gerarSubtracaoFracoes(operacao, dificuldade);
+                case DECIMAIS -> gerarSubtracaoDecimal(operacao, dificuldade);
+                default -> gerarSubtracao(operacao, dificuldade);
+            };
         };
     }
 
@@ -195,10 +197,9 @@ public class JogoService {
         return switch (requisicao.getOperacao()) {
             case MULTIPLICACAO -> avaliarMultiplicacao(requisicao);
             case DIVISAO -> avaliarDivisao(requisicao);
-            case SOMA -> requisicao.getTipoNumero() == TipoNumero.FRACOES
+            case SOMA, SUBTRACAO -> requisicao.getTipoNumero() == TipoNumero.FRACOES
                     ? avaliarFracao(requisicao)
                     : avaliarSomaOuSubtracao(requisicao);
-            case SUBTRACAO -> avaliarSomaOuSubtracao(requisicao);
         };
     }
 
@@ -210,7 +211,10 @@ public class JogoService {
             return avaliarFracaoComDenominadoresDiferentes(requisicao);
         }
 
-        int respostaCorreta = requisicao.getNumeroA() + requisicao.getNumeroB();
+        boolean subtracao = requisicao.getOperacao() == Operacao.SUBTRACAO;
+        int respostaCorreta = subtracao
+                ? requisicao.getNumeroA() - requisicao.getNumeroB()
+                : requisicao.getNumeroA() + requisicao.getNumeroB();
         boolean denominadorCorreto = Objects.equals(
                 requisicao.getDenominadorResultado(),
                 requisicao.getDenominador());
@@ -229,7 +233,10 @@ public class JogoService {
                 * (denominadorComum / denominadorA);
         int numeradorEquivalenteB = requisicao.getNumeroB()
                 * (denominadorComum / denominadorB);
-        int respostaCorreta = numeradorEquivalenteA + numeradorEquivalenteB;
+        boolean subtracao = requisicao.getOperacao() == Operacao.SUBTRACAO;
+        int respostaCorreta = subtracao
+                ? numeradorEquivalenteA - numeradorEquivalenteB
+                : numeradorEquivalenteA + numeradorEquivalenteB;
 
         boolean comumCorreto = Objects.equals(
                 requisicao.getDenominadorComum(),
@@ -266,11 +273,12 @@ public class JogoService {
                 * (denominadorComum / denominadorB);
         int numeradorEquivalenteC = requisicao.getNumeroC()
                 * (denominadorComum / denominadorC);
-        int numeradorSoma = numeradorEquivalenteA
-                + numeradorEquivalenteB
-                + numeradorEquivalenteC;
-        int mdc = calcularMdc(numeradorSoma, denominadorComum);
-        int numeradorFinal = numeradorSoma / mdc;
+        boolean subtracao = requisicao.getOperacao() == Operacao.SUBTRACAO;
+        int numeradorResultado = subtracao
+                ? numeradorEquivalenteA - numeradorEquivalenteB - numeradorEquivalenteC
+                : numeradorEquivalenteA + numeradorEquivalenteB + numeradorEquivalenteC;
+        int mdc = calcularMdc(numeradorResultado, denominadorComum);
+        int numeradorFinal = numeradorResultado / mdc;
         int denominadorFinal = denominadorComum / mdc;
 
         boolean comumCorreto = Objects.equals(
@@ -287,11 +295,11 @@ public class JogoService {
             mensagem = "Confira o denominador da fração simplificada.";
         }
 
-        boolean somouSemSimplificar = mdc > 1
-                && Objects.equals(requisicao.getResultadoDigitado(), numeradorSoma)
+        boolean resultadoSemSimplificar = mdc > 1
+                && Objects.equals(requisicao.getResultadoDigitado(), numeradorResultado)
                 && Objects.equals(requisicao.getDenominadorResultado(), denominadorComum);
-        String mensagemResultado = somouSemSimplificar
-                ? "Você encontrou a soma " + numeradorSoma + "/" + denominadorComum
+        String mensagemResultado = resultadoSemSimplificar
+                ? "Você encontrou o resultado " + numeradorResultado + "/" + denominadorComum
                         + ", mas ainda pode simplificar. Divida os dois números por "
                         + mdc + "."
                 : null;
@@ -537,10 +545,11 @@ public class JogoService {
                     * (denominadorComum / requisicao.getDenominadorB());
             int numeradorEquivalenteC = requisicao.getNumeroC()
                     * (denominadorComum / requisicao.getDenominadorC());
-            int numeradorSoma = numeradorEquivalenteA
-                    + numeradorEquivalenteB
-                    + numeradorEquivalenteC;
-            return denominadorComum / calcularMdc(numeradorSoma, denominadorComum);
+            boolean subtracao = requisicao.getOperacao() == Operacao.SUBTRACAO;
+            int numeradorResultado = subtracao
+                    ? numeradorEquivalenteA - numeradorEquivalenteB - numeradorEquivalenteC
+                    : numeradorEquivalenteA + numeradorEquivalenteB + numeradorEquivalenteC;
+            return denominadorComum / calcularMdc(numeradorResultado, denominadorComum);
         }
         if (fracaoComDenominadoresDiferentes(requisicao)) {
             return calcularMmc(
@@ -722,6 +731,142 @@ public class JogoService {
                     questao.setNumeradorEquivalenteC(numeradorEquivalenteC);
                     questao.setMdcSimplificacao(mdc);
                     questao.setNumeradorSimplificado(numeradorSoma / mdc);
+                    questao.setDenominadorSimplificado(denominadorComum / mdc);
+                    return questao;
+                });
+    }
+
+    private QuestaoDTO gerarSubtracaoFracoes(Operacao operacao, Dificuldade dificuldade) {
+        return switch (dificuldade) {
+            case FACIL -> gerarSubtracaoFracoesFaceis(operacao, dificuldade);
+            case MEDIO -> gerarSubtracaoFracoesMedias(operacao, dificuldade);
+            case DIFICIL -> gerarSubtracaoFracoesDificeis(operacao, dificuldade);
+        };
+    }
+
+    private QuestaoDTO gerarSubtracaoFracoesFaceis(
+            Operacao operacao,
+            Dificuldade dificuldade) {
+        int denominador = sortear(
+                FRACAO_DENOMINADOR_MINIMO,
+                FRACAO_DENOMINADOR_MAXIMO);
+        int numeradorA = sortear(2, denominador - 1);
+        int numeradorB = sortear(1, numeradorA - 1);
+
+        QuestaoDTO questao = novaQuestao(
+                operacao,
+                dificuldade,
+                numeradorA,
+                numeradorB);
+        questao.setTipoNumero(TipoNumero.FRACOES);
+        questao.setDenominador(denominador);
+        return questao;
+    }
+
+    private QuestaoDTO gerarSubtracaoFracoesMedias(
+            Operacao operacao,
+            Dificuldade dificuldade) {
+        return gerarComTentativas(
+                "Não foi possível gerar uma subtração de frações com denominadores diferentes.",
+                () -> {
+                    int[] par = PARES_DENOMINADORES_FRACAO_MEDIA[
+                            random.nextInt(PARES_DENOMINADORES_FRACAO_MEDIA.length)];
+                    int denominadorA = random.nextBoolean() ? par[0] : par[1];
+                    int denominadorB = denominadorA == par[0] ? par[1] : par[0];
+                    int denominadorComum = calcularMmc(denominadorA, denominadorB);
+                    int numeradorA = sortear(1, denominadorA - 1);
+                    int numeradorB = sortear(1, denominadorB - 1);
+                    int numeradorEquivalenteA = numeradorA
+                            * (denominadorComum / denominadorA);
+                    int numeradorEquivalenteB = numeradorB
+                            * (denominadorComum / denominadorB);
+
+                    if (numeradorEquivalenteA <= numeradorEquivalenteB) {
+                        return null;
+                    }
+
+                    QuestaoDTO questao = novaQuestao(
+                            operacao,
+                            dificuldade,
+                            numeradorA,
+                            numeradorB);
+                    questao.setTipoNumero(TipoNumero.FRACOES);
+                    questao.setDenominador(denominadorComum);
+                    questao.setDenominadorA(denominadorA);
+                    questao.setDenominadorB(denominadorB);
+                    questao.setDenominadorComum(denominadorComum);
+                    questao.setNumeradorEquivalenteA(numeradorEquivalenteA);
+                    questao.setNumeradorEquivalenteB(numeradorEquivalenteB);
+                    return questao;
+                });
+    }
+
+    private QuestaoDTO gerarSubtracaoFracoesDificeis(
+            Operacao operacao,
+            Dificuldade dificuldade) {
+        return gerarComTentativas(
+                "Não foi possível gerar uma subtração de três frações com denominadores diferentes.",
+                () -> {
+                    int denominadorA = sortear(
+                            FRACAO_DIFICIL_DENOMINADOR_MINIMO,
+                            FRACAO_DIFICIL_DENOMINADOR_MAXIMO);
+                    int denominadorB = sortear(
+                            FRACAO_DIFICIL_DENOMINADOR_MINIMO,
+                            FRACAO_DIFICIL_DENOMINADOR_MAXIMO);
+                    int denominadorC = sortear(
+                            FRACAO_DIFICIL_DENOMINADOR_MINIMO,
+                            FRACAO_DIFICIL_DENOMINADOR_MAXIMO);
+
+                    if (denominadorA == denominadorB
+                            || denominadorA == denominadorC
+                            || denominadorB == denominadorC) {
+                        return null;
+                    }
+
+                    int denominadorComum = calcularMmc(
+                            denominadorA,
+                            denominadorB,
+                            denominadorC);
+                    if (denominadorComum > FRACAO_DIFICIL_MMC_MAXIMO) {
+                        return null;
+                    }
+
+                    int numeradorA = sortear(1, denominadorA - 1);
+                    int numeradorB = sortear(1, denominadorB - 1);
+                    int numeradorC = sortear(1, denominadorC - 1);
+                    int numeradorEquivalenteA = numeradorA
+                            * (denominadorComum / denominadorA);
+                    int numeradorEquivalenteB = numeradorB
+                            * (denominadorComum / denominadorB);
+                    int numeradorEquivalenteC = numeradorC
+                            * (denominadorComum / denominadorC);
+                    int numeradorResultado = numeradorEquivalenteA
+                            - numeradorEquivalenteB
+                            - numeradorEquivalenteC;
+
+                    if (numeradorResultado <= 0) {
+                        return null;
+                    }
+
+                    int mdc = calcularMdc(numeradorResultado, denominadorComum);
+
+                    QuestaoDTO questao = novaQuestao(
+                            operacao,
+                            dificuldade,
+                            numeradorA,
+                            numeradorB);
+                    questao.setNumeroC(numeradorC);
+                    questao.setTipoNumero(TipoNumero.FRACOES);
+                    questao.setDenominador(denominadorComum);
+                    questao.setDenominadorA(denominadorA);
+                    questao.setDenominadorB(denominadorB);
+                    questao.setDenominadorC(denominadorC);
+                    questao.setDenominadorComum(denominadorComum);
+                    questao.setNumeradorEquivalenteA(numeradorEquivalenteA);
+                    questao.setNumeradorEquivalenteB(numeradorEquivalenteB);
+                    questao.setNumeradorEquivalenteC(numeradorEquivalenteC);
+                    questao.setMdcSimplificacao(mdc);
+                    questao.setNumeradorSimplificado(numeradorResultado / mdc);
                     questao.setDenominadorSimplificado(denominadorComum / mdc);
                     return questao;
                 });
@@ -1341,9 +1486,10 @@ public class JogoService {
                     "Denominadores só podem ser usados quando o tipo de número é frações.");
         }
         if (requisicao.getTipoNumero() == TipoNumero.FRACOES) {
-            if (requisicao.getOperacao() != Operacao.SOMA) {
+            if (requisicao.getOperacao() != Operacao.SOMA
+                    && requisicao.getOperacao() != Operacao.SUBTRACAO) {
                 throw new IllegalArgumentException(
-                        "Frações estão disponíveis apenas na adição.");
+                        "Frações estão disponíveis apenas na adição e subtração.");
             }
             if (requisicao.getNumeroA() < 0 || requisicao.getNumeroB() < 0
                     || (requisicao.getNumeroC() != null && requisicao.getNumeroC() < 0)) {
