@@ -20,6 +20,7 @@ Jogo educativo de adição, subtração, multiplicação, divisão e frações p
 - Correção automática das respostas pela API.
 - Placar, sequência de acertos e barra de progresso.
 - Subida automática de nível após cinco acertos seguidos.
+- Mini-player de música de fundo recolhido por padrão, com busca por artista ou tema no YouTube, link direto, play/pause, volume, mudo e próxima faixa sem interromper o desafio atual.
 - Interface responsiva com a identidade visual da marca.
 
 ## Tecnologias
@@ -69,6 +70,7 @@ node --test src/test/js/*.test.js
   - `progressao.js`: níveis, progresso e seleção da dica atual.
   - `lousa-foco.js`: foco, navegação por digitação e teclado.
   - `dica-progressiva.js`: destaque gradual das dicas.
+  - `miniplayer.js`: player de música de fundo integrado ao YouTube.
 - `docs`: cópia estática publicada, sincronizada com `src/main/resources/static`.
 - `src/test/java`: testes do backend.
 - `src/test/js`: testes das funções do frontend.
