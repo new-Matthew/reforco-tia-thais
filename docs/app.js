@@ -4546,8 +4546,13 @@ function criarCaixaVaiUmSoma(indice, colunaGrade, el, ordemFoco, rotulo) {
   caixa.style.gridColumn = String(colunaGrade);
   caixa.style.gridRow = '1';
 
+  caixa.addEventListener('focus', () => {
+    posicionarCursorNoFim(caixa);
+  });
+
   caixa.addEventListener('input', () => {
     caixa.value = caixa.value.replace(/[^01]/g, '').slice(-1);
+    posicionarCursorNoFim(caixa);
     if (caixa.value === '') {
       return;
     }
@@ -4588,8 +4593,13 @@ function criarCaixaVaiUmMultiplicacao(colunaGrade, el, ordemFoco) {
   caixa.style.gridColumn = String(colunaGrade);
   caixa.style.gridRow = '1';
 
+  caixa.addEventListener('focus', () => {
+    posicionarCursorNoFim(caixa);
+  });
+
   caixa.addEventListener('input', () => {
     caixa.value = caixa.value.replace(/\D/g, '').slice(-1);
+    posicionarCursorNoFim(caixa);
     if (caixa.value !== '') {
       focarProximoMultiplicacao(el, ordemFoco, { tipo: 'vaiUm', coluna: 1 });
     }
@@ -4704,6 +4714,14 @@ function resultadosPreenchidos(el, colunas) {
   return preenchidas;
 }
 
+function posicionarCursorNoFim(campo) {
+  if (!campo || typeof campo.setSelectionRange !== 'function') {
+    return;
+  }
+  const fim = String(campo.value ?? '').length;
+  campo.setSelectionRange(fim, fim);
+}
+
 function configurarEntradaResultado(campo, indice, contexto) {
   const {
     el,
@@ -4716,8 +4734,13 @@ function configurarEntradaResultado(campo, indice, contexto) {
     multiplicacaoFlexivel,
   } = contexto;
 
+  campo.addEventListener('focus', () => {
+    posicionarCursorNoFim(campo);
+  });
+
   campo.addEventListener('input', () => {
     campo.value = campo.value.replace(/\D/g, '').slice(-1);
+    posicionarCursorNoFim(campo);
     if (campo.value === '') {
       return;
     }

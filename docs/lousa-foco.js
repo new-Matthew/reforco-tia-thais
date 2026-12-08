@@ -32,8 +32,9 @@
    * proximoFocoMultiplicacao(..., flexivel = true).
    *
    * Médio (três casas): começa na unidade, sobe para o transporte quando ele
-   * existe e só então vai para a dezena. Quando a dezena, somada ao
-   * transporte, alcança a centena, a centena é preenchida antes da dezena.
+   * existe e segue as casas na ordem natural da direita para a esquerda:
+   * unidade, transporte, dezena e, por último, a centena quando o produto
+   * alcança essa casa.
    */
   function ordemFocoMultiplicacao(colunas, temVaiUm, vaiParaCentena) {
     const quantidade = Math.max(0, Math.trunc(Number(colunas) || 0));
@@ -53,10 +54,10 @@
     if (temVaiUm) {
       ordem.push({ tipo: 'vaiUm', coluna: 1 });
     }
+    ordem.push({ tipo: 'resultado', coluna: 1 });
     if (vaiParaCentena) {
       ordem.push({ tipo: 'resultado', coluna: 2 });
     }
-    ordem.push({ tipo: 'resultado', coluna: 1 });
 
     for (let indice = 3; indice < quantidade; indice += 1) {
       ordem.push({ tipo: 'resultado', coluna: indice });
@@ -241,6 +242,19 @@
    * que a digitação não trave.
    */
   function proximoFocoMultiplicacao(ordem, atual, preenchidos, flexivel) {
+    const ocupados = preenchidos instanceof Set
+      ? preenchidos
+      : new Set(preenchidos ?? []);
+    /*
+     * No nível médio, quem começa pela dezena continua na dezena até
+     * preencher a unidade. Assim o foco não salta para a centena no meio da
+     * digitação. Quem começou pela unidade segue o fluxo natural.
+     */
+    if (!flexivel
+      && mesmoAlvoFoco(atual, { tipo: 'resultado', coluna: 1 })
+      && !ocupados.has(chaveAlvoFoco({ tipo: 'resultado', coluna: 0 }))) {
+      return null;
+    }
     const alvo = proximoItemVazioOrdem(ordem, atual, preenchidos);
     if (alvo || !flexivel) {
       return alvo;
