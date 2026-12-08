@@ -54,6 +54,11 @@ const {
   ehFracaoMedia,
   ehFracaoDificil,
   ehFracaoGuiada,
+  ehSubtracaoFracao,
+  simboloOperacaoFracao,
+  verboOperacaoFracao,
+  tituloAcaoFracao,
+  rotuloResultadoFracao,
   calcularMdcFracao,
   calcularMmcFracao,
   calcularMmcListaFracao,
@@ -581,7 +586,7 @@ test('atualizarSegmentado marca o botão do tipo de número selecionado', () => 
   assert.equal(botoes[1].ariaPressed, 'true');
 });
 
-test('atualizarTipoNumero exibe o seletor e libera frações apenas na adição', () => {
+test('atualizarTipoNumero exibe o seletor e libera frações na adição e subtração', () => {
   const criarEl = () => {
     const botaoFracao = { disabled: false, title: '' };
     return {
@@ -610,7 +615,8 @@ test('atualizarTipoNumero exibe o seletor e libera frações apenas na adição'
     subtracao,
   );
   assert.equal(subtracao.grupoTipoNumero.hidden, false);
-  assert.equal(subtracao.botaoFracao.disabled, true);
+  assert.equal(subtracao.botaoFracao.disabled, false);
+  assert.equal(subtracao.botaoFracao.title, 'Frações na adição e subtração');
 
   const multiplicacao = criarEl();
   atualizarTipoNumero(
@@ -626,7 +632,7 @@ test('atualizarTipoNumero exibe o seletor e libera frações apenas na adição'
   assert.equal(divisao.botaoFracao.disabled, true);
 });
 
-test('atualizarControles preserva frações desabilitadas fora da adição', () => {
+test('atualizarControles mantém frações disponíveis na adição e subtração', () => {
   const criarBotao = (dataset) => ({ dataset, disabled: false });
   const botoes = {
     operacao: [
@@ -666,7 +672,7 @@ test('atualizarControles preserva frações desabilitadas fora da adição', () 
 
   atualizarControles(estado, el);
   assert.equal(botoes.tipo[0].disabled, false);
-  assert.equal(botoes.tipo[1].disabled, true);
+  assert.equal(botoes.tipo[1].disabled, false);
 
   estado.carregando = true;
   atualizarControles(estado, el);
@@ -1060,7 +1066,7 @@ test('estilos da divisão decimal usam o cartão guiado do tema laranja', () => 
   assert.match(css, /\.conta\.conta-divisao-decimal/);
 });
 
-test('frações são um tipo de número da adição com níveis fácil, médio e difícil', () => {
+test('frações são um tipo de número da adição e subtração com níveis fácil, médio e difícil', () => {
   assert.equal(ehFracao({ operacao: 'SOMA', tipoNumero: 'FRACOES' }), true);
   assert.equal(ehFracao({ operacao: 'SOMA', tipoNumero: 'INTEIROS' }), false);
   assert.equal(ehFracaoMedia({ tipoNumero: 'FRACOES', dificuldade: 'MEDIO' }), true);
@@ -1068,7 +1074,8 @@ test('frações são um tipo de número da adição com níveis fácil, médio e
   assert.equal(ehFracaoDificil({ tipoNumero: 'FRACOES', dificuldade: 'DIFICIL' }), true);
   assert.equal(ehFracaoGuiada({ tipoNumero: 'FRACOES', dificuldade: 'DIFICIL' }), true);
   assert.equal(tipoNumeroDisponivel('SOMA', 'FRACOES'), true);
-  assert.equal(tipoNumeroDisponivel('SUBTRACAO', 'FRACOES'), false);
+  assert.equal(tipoNumeroDisponivel('SUBTRACAO', 'FRACOES'), true);
+  assert.equal(tipoNumeroDisponivel('MULTIPLICACAO', 'FRACOES'), false);
   assert.deepEqual(
     niveisDificuldade('SOMA', 'FRACOES'),
     ['FACIL', 'MEDIO', 'DIFICIL'],
@@ -1129,13 +1136,23 @@ test('aplicarPreferencias converte a antiga operação de frações em tipo de n
   assert.equal(estado.tipoNumero, 'FRACOES');
 });
 
-test('aplicarPreferencias descarta frações fora da adição', () => {
+test('aplicarPreferencias preserva frações na subtração', () => {
   const estado = aplicarPreferencias(
     { operacao: 'SOMA', dificuldade: 'FACIL', tipoNumero: 'INTEIROS' },
     '?operacao=SUBTRACAO&tipoNumero=FRACOES',
   );
 
   assert.equal(estado.operacao, 'SUBTRACAO');
+  assert.equal(estado.tipoNumero, 'FRACOES');
+});
+
+test('aplicarPreferencias descarta frações fora da adição e subtração', () => {
+  const estado = aplicarPreferencias(
+    { operacao: 'SOMA', dificuldade: 'FACIL', tipoNumero: 'INTEIROS' },
+    '?operacao=MULTIPLICACAO&tipoNumero=FRACOES',
+  );
+
+  assert.equal(estado.operacao, 'MULTIPLICACAO');
   assert.equal(estado.tipoNumero, 'INTEIROS');
 });
 
@@ -1218,6 +1235,56 @@ test('montarRequisicao envia as três frações e o MDC da fração difícil', (
   assert.equal(requisicao.denominadorResultado, 12);
   assert.equal(requisicao.mdcSimplificacao, 1);
   assert.equal(requisicao.denominador, undefined);
+});
+
+test('frações de subtração usam diferença dos numeradores e textos próprios', () => {
+  const facil = {
+    operacao: 'SUBTRACAO',
+    tipoNumero: 'FRACOES',
+    dificuldade: 'FACIL',
+    numeroA: 3,
+    numeroB: 1,
+    denominador: 5,
+  };
+  assert.equal(ehSubtracaoFracao(facil), true);
+  assert.equal(ehSubtracaoFracao({ operacao: 'SOMA', tipoNumero: 'FRACOES' }), false);
+  assert.equal(simboloOperacaoFracao(facil), '−');
+  assert.equal(tituloAcaoFracao(facil), 'Subtraia');
+  assert.equal(rotuloResultadoFracao(facil), 'Subtração final');
+  assert.deepEqual(fracoesEquivalentes(facil), {
+    denominadorA: 5,
+    denominadorB: 5,
+    denominadorComum: 5,
+    fatorA: 1,
+    fatorB: 1,
+    numeradorEquivalenteA: 3,
+    numeradorEquivalenteB: 1,
+    numeradorSoma: 2,
+  });
+
+  const media = {
+    operacao: 'SUBTRACAO',
+    tipoNumero: 'FRACOES',
+    dificuldade: 'MEDIO',
+    numeroA: 3,
+    numeroB: 1,
+    denominadorA: 4,
+    denominadorB: 6,
+  };
+  assert.equal(fracoesEquivalentes(media).numeradorSoma, 7);
+
+  const dificil = {
+    operacao: 'SUBTRACAO',
+    tipoNumero: 'FRACOES',
+    dificuldade: 'DIFICIL',
+    numeroA: 3,
+    numeroB: 1,
+    numeroC: 1,
+    denominadorA: 4,
+    denominadorB: 3,
+    denominadorC: 4,
+  };
+  assert.equal(fracoesEquivalentes(dificil).numeradorSoma, 2);
 });
 
 test('frações difíceis calculam MMC triplo, parcelas e simplificação', () => {
