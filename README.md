@@ -63,5 +63,12 @@ node --test src/test/js/*.test.js
 
 - `src/main/java`: API REST e regras do jogo.
 - `src/main/resources/static`: interface do jogo.
+  - `app.js`: orquestração da interface e integração com a API.
+  - `calculos.js`: constantes e cálculos compartilhados (dígitos, transporte e composição do resultado).
+  - `multiplicacao.js`, `divisao.js`, `adicao-subtracao.js` e `fracao.js`: modelos e regras puras de cada domínio.
+  - `progressao.js`: níveis, progresso e seleção da dica atual.
+  - `lousa-foco.js`: foco, navegação por digitação e teclado.
+  - `dica-progressiva.js`: destaque gradual das dicas.
+- `docs`: cópia estática publicada, sincronizada com `src/main/resources/static`.
 - `src/test/java`: testes do backend.
 - `src/test/js`: testes das funções do frontend.
