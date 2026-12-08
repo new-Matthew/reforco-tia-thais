@@ -1370,18 +1370,174 @@ class JogoServiceTest {
     }
 
     @Test
-    @DisplayName("Restringe frações à adição, aceitando os três níveis")
+    @DisplayName("Gera subtrações de frações próprias com denominadores iguais")
+    void geraSubtracaoDeFracoesProprias() {
+        Set<Integer> denominadores = new HashSet<>();
+
+        for (int i = 0; i < 300; i++) {
+            QuestaoDTO questao = jogoService.gerarQuestao(
+                    Operacao.SUBTRACAO, Dificuldade.FACIL, TipoNumero.FRACOES);
+
+            assertEquals(Operacao.SUBTRACAO, questao.getOperacao());
+            assertEquals(Dificuldade.FACIL, questao.getDificuldade());
+            assertEquals(TipoNumero.FRACOES, questao.getTipoNumero());
+            assertTrue(questao.getDenominador() >= 3 && questao.getDenominador() <= 10);
+            assertTrue(questao.getNumeroA() > questao.getNumeroB());
+            assertTrue(questao.getNumeroB() >= 1);
+            assertTrue(questao.getNumeroA() < questao.getDenominador());
+            assertTrue(questao.getNumeroA() - questao.getNumeroB() > 0);
+            denominadores.add(questao.getDenominador());
+        }
+
+        assertTrue(denominadores.size() > 1);
+    }
+
+    @Test
+    @DisplayName("Gera subtrações médias de frações com denominadores diferentes e MMC amigável")
+    void geraSubtracaoDeFracoesComDenominadoresDiferentes() {
+        Set<Integer> denominadoresComuns = new HashSet<>();
+
+        for (int i = 0; i < 300; i++) {
+            QuestaoDTO questao = jogoService.gerarQuestao(
+                    Operacao.SUBTRACAO, Dificuldade.MEDIO, TipoNumero.FRACOES);
+
+            assertEquals(Operacao.SUBTRACAO, questao.getOperacao());
+            assertEquals(Dificuldade.MEDIO, questao.getDificuldade());
+            assertEquals(TipoNumero.FRACOES, questao.getTipoNumero());
+            assertNotNull(questao.getDenominadorA());
+            assertNotNull(questao.getDenominadorB());
+            assertNotEquals(questao.getDenominadorA(), questao.getDenominadorB());
+
+            int denominadorComum = questao.getDenominadorComum();
+            assertEquals(questao.getDenominador(), denominadorComum);
+            assertEquals(0, denominadorComum % questao.getDenominadorA());
+            assertEquals(0, denominadorComum % questao.getDenominadorB());
+            assertTrue(denominadorComum <= 20);
+
+            int equivalenteA = questao.getNumeroA()
+                    * (denominadorComum / questao.getDenominadorA());
+            int equivalenteB = questao.getNumeroB()
+                    * (denominadorComum / questao.getDenominadorB());
+            assertEquals(equivalenteA, questao.getNumeradorEquivalenteA());
+            assertEquals(equivalenteB, questao.getNumeradorEquivalenteB());
+            assertTrue(equivalenteA > equivalenteB);
+            denominadoresComuns.add(denominadorComum);
+        }
+
+        assertTrue(denominadoresComuns.size() > 1);
+    }
+
+    @Test
+    @DisplayName("Gera subtrações difíceis com três frações de denominadores diferentes")
+    void geraSubtracaoDeTresFracoesComDenominadoresDiferentes() {
+        Set<Integer> denominadoresComuns = new HashSet<>();
+
+        for (int i = 0; i < 300; i++) {
+            QuestaoDTO questao = jogoService.gerarQuestao(
+                    Operacao.SUBTRACAO, Dificuldade.DIFICIL, TipoNumero.FRACOES);
+
+            assertEquals(Operacao.SUBTRACAO, questao.getOperacao());
+            assertEquals(Dificuldade.DIFICIL, questao.getDificuldade());
+            assertEquals(TipoNumero.FRACOES, questao.getTipoNumero());
+            assertNotNull(questao.getNumeroC());
+            assertNotEquals(questao.getDenominadorA(), questao.getDenominadorB());
+            assertNotEquals(questao.getDenominadorA(), questao.getDenominadorC());
+            assertNotEquals(questao.getDenominadorB(), questao.getDenominadorC());
+
+            int denominadorComum = questao.getDenominadorComum();
+            assertEquals(questao.getDenominador(), denominadorComum);
+            assertEquals(0, denominadorComum % questao.getDenominadorA());
+            assertEquals(0, denominadorComum % questao.getDenominadorB());
+            assertEquals(0, denominadorComum % questao.getDenominadorC());
+            assertTrue(denominadorComum <= 60);
+
+            int equivalenteA = questao.getNumeroA()
+                    * (denominadorComum / questao.getDenominadorA());
+            int equivalenteB = questao.getNumeroB()
+                    * (denominadorComum / questao.getDenominadorB());
+            int equivalenteC = questao.getNumeroC()
+                    * (denominadorComum / questao.getDenominadorC());
+            assertEquals(equivalenteA, questao.getNumeradorEquivalenteA());
+            assertEquals(equivalenteB, questao.getNumeradorEquivalenteB());
+            assertEquals(equivalenteC, questao.getNumeradorEquivalenteC());
+
+            int numeradorResultado = equivalenteA - equivalenteB - equivalenteC;
+            assertTrue(numeradorResultado > 0);
+            int mdc = mdc(numeradorResultado, denominadorComum);
+            assertEquals(mdc, questao.getMdcSimplificacao());
+            assertEquals(numeradorResultado / mdc, questao.getNumeradorSimplificado());
+            assertEquals(denominadorComum / mdc, questao.getDenominadorSimplificado());
+            denominadoresComuns.add(denominadorComum);
+        }
+
+        assertTrue(denominadoresComuns.size() > 1);
+    }
+
+    @Test
+    @DisplayName("Restringe frações à adição e subtração, aceitando os três níveis")
     void rejeitaFracoesDeOutraOperacao() {
         QuestaoDTO dificil = jogoService.gerarQuestao(
-                Operacao.SOMA, Dificuldade.DIFICIL, TipoNumero.FRACOES);
+                Operacao.SUBTRACAO, Dificuldade.DIFICIL, TipoNumero.FRACOES);
         assertEquals(Dificuldade.DIFICIL, dificil.getDificuldade());
 
-        assertThrows(IllegalArgumentException.class, () -> jogoService.gerarQuestao(
-                Operacao.SUBTRACAO, Dificuldade.FACIL, TipoNumero.FRACOES));
         assertThrows(IllegalArgumentException.class, () -> jogoService.gerarQuestao(
                 Operacao.MULTIPLICACAO, Dificuldade.FACIL, TipoNumero.FRACOES));
         assertThrows(IllegalArgumentException.class, () -> jogoService.gerarQuestao(
                 Operacao.DIVISAO, Dificuldade.FACIL, TipoNumero.FRACOES));
+    }
+
+    @Test
+    @DisplayName("Valida subtração de frações com numerador e denominador corretos")
+    void validaSubtracaoDeFracoesCorreta() {
+        RequisicaoValidacaoDTO requisicao = requisicaoFracao(3, 1, 2, 5, 5);
+        requisicao.setOperacao(Operacao.SUBTRACAO);
+
+        RespostaValidacaoDTO resposta = jogoService.validar(requisicao);
+
+        assertTrue(resposta.isCorreto());
+        assertEquals(JogoService.PONTOS_ACERTO_COMPLETO, resposta.getPontosGanhos());
+        assertEquals(2, resposta.getRespostaCorreta());
+        assertEquals("2/5", resposta.getRespostaCorretaFracao());
+    }
+
+    @Test
+    @DisplayName("Valida subtração média de frações com denominadores diferentes")
+    void validaSubtracaoDeFracoesComDenominadoresDiferentes() {
+        RequisicaoValidacaoDTO requisicao = requisicaoFracaoMedia(3, 4, 1, 6, 12, 7, 12);
+        requisicao.setOperacao(Operacao.SUBTRACAO);
+
+        RespostaValidacaoDTO resposta = jogoService.validar(requisicao);
+
+        assertTrue(resposta.isCorreto());
+        assertEquals(7, resposta.getRespostaCorreta());
+        assertEquals("7/12", resposta.getRespostaCorretaFracao());
+    }
+
+    @Test
+    @DisplayName("Valida subtração difícil com três frações e simplificação")
+    void validaSubtracaoDeTresFracoesComSimplificacao() {
+        RequisicaoValidacaoDTO requisicao = requisicaoFracaoDificil(
+                3, 4, 1, 3, 1, 4, 12, 1, 6);
+        requisicao.setOperacao(Operacao.SUBTRACAO);
+
+        RespostaValidacaoDTO resposta = jogoService.validar(requisicao);
+
+        assertTrue(resposta.isCorreto());
+        assertEquals(1, resposta.getRespostaCorreta());
+        assertEquals("1/6", resposta.getRespostaCorretaFracao());
+    }
+
+    @Test
+    @DisplayName("Aponta erro quando a subtração de frações resultaria em valor negativo")
+    void apontaErroEmSubtracaoDeFracoesNegativa() {
+        RequisicaoValidacaoDTO requisicao = requisicaoFracao(1, 3, 1, 5, 5);
+        requisicao.setOperacao(Operacao.SUBTRACAO);
+
+        RespostaValidacaoDTO resposta = jogoService.validar(requisicao);
+
+        assertFalse(resposta.isCorreto());
+        assertEquals(-2, resposta.getRespostaCorreta());
+        assertEquals("-2/5", resposta.getRespostaCorretaFracao());
     }
 
     @Test
@@ -1505,13 +1661,21 @@ class JogoServiceTest {
     }
 
     @Test
-    @DisplayName("Rejeita fração fora da adição")
+    @DisplayName("Aceita fração na subtração e rejeita nas demais operações")
     void rejeitaFracaoEmOutraOperacao() {
-        RequisicaoValidacaoDTO requisicao = requisicaoFracao(1, 3, 4, 6, 6);
-        requisicao.setOperacao(Operacao.SUBTRACAO);
+        RequisicaoValidacaoDTO subtracao = requisicaoFracao(3, 1, 2, 5, 5);
+        subtracao.setOperacao(Operacao.SUBTRACAO);
+        assertTrue(jogoService.validar(subtracao).isCorreto());
 
+        RequisicaoValidacaoDTO multiplicacao = requisicaoFracao(1, 3, 4, 6, 6);
+        multiplicacao.setOperacao(Operacao.MULTIPLICACAO);
         assertThrows(IllegalArgumentException.class,
-                () -> jogoService.validar(requisicao));
+                () -> jogoService.validar(multiplicacao));
+
+        RequisicaoValidacaoDTO divisao = requisicaoFracao(1, 3, 4, 6, 6);
+        divisao.setOperacao(Operacao.DIVISAO);
+        assertThrows(IllegalArgumentException.class,
+                () -> jogoService.validar(divisao));
     }
 
     @Test
