@@ -150,6 +150,11 @@ const {
   ehMultiplicacaoDificil,
   ehMultiplicacaoDecimal,
   ehMultiplicacaoGuiada,
+  normalizarFatorTabuada,
+  linhasTabuada,
+  fatorTabuadaEtapaMultiplicacao,
+  grupoEtapaTabuadaMultiplicacao,
+  criarTabuadaApoio,
   casasDecimaisMultiplicacao,
   digitosParteInteiraEscalada,
   montarModeloMultiplicacaoDecimal,
@@ -1002,6 +1007,78 @@ test('montarRequisicao envia as casas dos fatores e a posição da vírgula', ()
   assert.equal(requisicao.casasDecimais, 2);
   assert.equal(requisicao.casasDecimaisResultado, 2);
   assert.equal(requisicao.resultadoDigitado, 4250);
+});
+
+test('tabuada contextual lista apenas o fator relevante de 1 a 10', () => {
+  assert.equal(normalizarFatorTabuada(3), 3);
+  assert.equal(normalizarFatorTabuada('4'), 4);
+  assert.equal(normalizarFatorTabuada(0), null);
+  assert.equal(normalizarFatorTabuada(-2), null);
+  assert.equal(normalizarFatorTabuada('x'), null);
+
+  const linhas = linhasTabuada(3);
+  assert.equal(linhas.length, 10);
+  assert.deepEqual(linhas[0], { multiplicador: 1, produto: 3, texto: '3 × 1 = 3' });
+  assert.equal(linhas[9].texto, '3 × 10 = 30');
+  assert.deepEqual(linhasTabuada(null), []);
+});
+
+test('fator da tabuada acompanha a etapa da multiplicação guiada', () => {
+  assert.equal(fatorTabuadaEtapaMultiplicacao(34, 'resultadoUnidade'), 4);
+  assert.equal(fatorTabuadaEtapaMultiplicacao(34, 'carryUnidade'), 4);
+  assert.equal(fatorTabuadaEtapaMultiplicacao(34, 'resultadoDezena'), 3);
+  assert.equal(fatorTabuadaEtapaMultiplicacao(34, 'carryDezena'), 3);
+  assert.equal(fatorTabuadaEtapaMultiplicacao(34, 'resultadoSoma'), null);
+  assert.equal(fatorTabuadaEtapaMultiplicacao(20, 'resultadoUnidade'), 2);
+  assert.equal(grupoEtapaTabuadaMultiplicacao('resultadoUnidade'), 'unidade');
+  assert.equal(grupoEtapaTabuadaMultiplicacao('carryDezena'), 'dezena');
+  assert.equal(grupoEtapaTabuadaMultiplicacao('resultadoSoma'), 'soma');
+});
+
+test('tabuada de apoio começa fechada e só abre ao clicar no chip', () => {
+  const documentOriginal = global.document;
+  global.document = { createElement: (tag) => elementoFalso(tag) };
+
+  try {
+    const tabuada = criarTabuadaApoio();
+    assert.equal(tabuada.elemento.hidden, true);
+
+    tabuada.atualizar({ fator: 3, chaveEtapa: 'unidade' });
+    assert.equal(tabuada.elemento.hidden, false);
+    assert.equal(tabuada.botao.textContent, 'Ver tabuada do 3');
+    assert.equal(tabuada.botao.attributes['aria-expanded'], 'false');
+    assert.equal(tabuada.painel.hidden, true);
+    assert.equal(tabuada.grade.children.length, 10);
+
+    tabuada.botao.listeners.click[0]();
+    assert.equal(tabuada.painel.hidden, false);
+    assert.equal(tabuada.botao.textContent, 'Fechar tabuada do 3');
+    assert.equal(tabuada.botao.attributes['aria-expanded'], 'true');
+
+    tabuada.atualizar({ fator: 3, chaveEtapa: 'unidade' });
+    assert.equal(tabuada.painel.hidden, false);
+
+    tabuada.atualizar({ fator: 4, chaveEtapa: 'dezena' });
+    assert.equal(tabuada.painel.hidden, true);
+    assert.equal(tabuada.botao.textContent, 'Ver tabuada do 4');
+
+    tabuada.atualizar({ fator: 4, visivel: false, chaveEtapa: 'dezena' });
+    assert.equal(tabuada.elemento.hidden, true);
+    assert.equal(tabuada.botao.attributes['aria-expanded'], 'false');
+  } finally {
+    global.document = documentOriginal;
+  }
+});
+
+test('estilos da tabuada contextual acompanham a lousa', () => {
+  const css = fs.readFileSync(
+    path.join(__dirname, '../../main/resources/static/style.css'),
+    'utf8',
+  );
+
+  assert.match(css, /\.tabuada-apoio/);
+  assert.match(css, /\.tabuada-chip/);
+  assert.match(css, /\.tabuada-grade/);
 });
 
 test('ehDivisaoDecimal reconhece a divisão com vírgula e a equivalência inteira', () => {
