@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261208-2">
+  <link rel="stylesheet" href="style.css?v=20261208-3">
 </head>
 <body>
   <div class="app">
@@ -124,6 +124,56 @@
     <p id="dica" class="dica" aria-live="polite"></p>
   </div>
 
+  <aside id="miniplayer" class="miniplayer" aria-label="Música de fundo">
+    <button type="button" id="miniplayer-chip" class="miniplayer-chip"
+            aria-controls="miniplayer-painel" aria-expanded="false">
+      <span aria-hidden="true">🎵</span> Música de fundo
+    </button>
+    <section id="miniplayer-painel" class="miniplayer-painel"
+             aria-label="Tocar música do YouTube" hidden>
+      <div class="miniplayer-topo">
+        <strong>Música de fundo</strong>
+        <button type="button" id="miniplayer-minimizar" class="miniplayer-icone"
+                aria-label="Minimizar música">✕</button>
+      </div>
+
+      <div id="miniplayer-yt" class="miniplayer-video"></div>
+
+      <form id="miniplayer-busca-form" class="miniplayer-form">
+        <label class="miniplayer-rotulo" for="miniplayer-busca">Artista, música ou tema</label>
+        <div class="miniplayer-linha">
+          <input id="miniplayer-busca" class="miniplayer-campo" type="search"
+                 maxlength="80" placeholder="Ex.: Mozart, lofi, tabuada"
+                 autocomplete="off">
+          <button type="submit" class="miniplayer-btn">Tocar</button>
+        </div>
+      </form>
+
+      <form id="miniplayer-link-form" class="miniplayer-form">
+        <label class="miniplayer-rotulo" for="miniplayer-link">Ou cole um link do YouTube</label>
+        <div class="miniplayer-linha">
+          <input id="miniplayer-link" class="miniplayer-campo" type="url"
+                 placeholder="https://youtu.be/..." autocomplete="off">
+          <button type="submit" class="miniplayer-btn">Usar link</button>
+        </div>
+      </form>
+
+      <div class="miniplayer-controles" aria-label="Controles de música">
+        <button type="button" id="miniplayer-play" class="miniplayer-controle">▶ Tocar</button>
+        <button type="button" id="miniplayer-proxima" class="miniplayer-controle">⏭ Próxima</button>
+        <button type="button" id="miniplayer-mudo" class="miniplayer-controle miniplayer-mudo"
+                aria-label="Silenciar">🔊</button>
+        <label class="miniplayer-volume-rotulo" for="miniplayer-volume">Volume</label>
+        <input id="miniplayer-volume" class="miniplayer-volume" type="range"
+               min="0" max="100" value="70" aria-label="Volume da música">
+      </div>
+
+      <p id="miniplayer-status" class="miniplayer-status" role="status" aria-live="polite">
+        Escolha uma música para começar.
+      </p>
+    </section>
+  </aside>
+
   <footer class="rodape">
     <p class="rodape-marca">Reforço Escolar da Tia Thaís</p>
     <a href="https://wa.me/5585984273357?text=Olá,%20gostaria%20de%20saber%20mais%20sobre%20o%20reforço!" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="btn-whatsapp">📱 (85) 98427-3357 — Fale pelo WhatsApp</a>
@@ -173,6 +223,7 @@
   <script src="fracao.js?v=20261208-6"></script>
   <script src="progressao.js?v=20261208-6"></script>
   <script src="dica-progressiva.js"></script>
+  <script src="miniplayer.js?v=20261208-1"></script>
   <script src="app.js?v=20261208-6"></script>
 </body>
 </html>

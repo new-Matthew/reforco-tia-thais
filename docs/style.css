@@ -4055,3 +4055,224 @@ body[data-tema="laranja"] .apoio-mais {
     min-width: 52px;
   }
 }
+
+.miniplayer {
+  position: fixed;
+  right: clamp(12px, 3vw, 26px);
+  bottom: clamp(12px, 3vw, 26px);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+
+.miniplayer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 3px solid rgba(255, 255, 255, 0.78);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe98a, var(--amarelo));
+  color: #4a3300;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 5px 0 rgba(4, 24, 60, 0.35), 0 12px 30px rgba(0, 0, 0, 0.24);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.miniplayer-chip:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.miniplayer-chip:active {
+  transform: translateY(3px);
+}
+
+.miniplayer.expandido .miniplayer-chip {
+  display: none;
+}
+
+.miniplayer-painel {
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(78vh, 580px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 3px solid var(--tema-cor);
+  border-radius: 22px;
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: 0 6px 0 var(--tema-cor-escura), var(--sombra);
+}
+
+.miniplayer-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--azul-escuro);
+  font-family: 'Fredoka', 'Nunito', sans-serif;
+  font-size: 1rem;
+}
+
+.miniplayer-icone {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid #cfe0f5;
+  border-radius: 999px;
+  background: #eef6ff;
+  color: var(--tinta);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.miniplayer-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0b1a2c;
+}
+
+.miniplayer-video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.miniplayer-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.miniplayer-rotulo,
+.miniplayer-volume-rotulo {
+  color: #47617f;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.miniplayer-linha {
+  display: flex;
+  gap: 8px;
+}
+
+.miniplayer-campo {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 12px;
+  border: 2px solid #cfe0f5;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--tinta);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.miniplayer-campo:focus {
+  border-color: var(--tema-cor);
+  outline: 3px solid var(--tema-foco);
+  outline-offset: 1px;
+}
+
+.miniplayer-btn {
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tema-cor);
+  color: var(--tema-texto);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--tema-cor-escura);
+}
+
+.miniplayer-btn:active,
+.miniplayer-controle:active,
+.miniplayer-icone:active {
+  transform: translateY(2px);
+}
+
+.miniplayer-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px dashed #dce8f6;
+}
+
+.miniplayer-controle {
+  padding: 8px 10px;
+  border: 2px solid #cfe0f5;
+  border-radius: 10px;
+  background: #eef6ff;
+  color: var(--tinta);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.miniplayer-mudo {
+  min-width: 40px;
+}
+
+.miniplayer-volume {
+  min-width: 70px;
+  flex: 1;
+  accent-color: var(--tema-cor);
+}
+
+.miniplayer-status {
+  margin: 10px 0 0;
+  color: #4a607a;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.miniplayer-chip:focus-visible,
+.miniplayer-icone:focus-visible,
+.miniplayer-campo:focus-visible,
+.miniplayer-btn:focus-visible,
+.miniplayer-controle:focus-visible,
+.miniplayer-volume:focus-visible {
+  outline: 3px solid var(--tema-cor-escura);
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  .miniplayer {
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+  }
+
+  .miniplayer-chip {
+    align-self: flex-end;
+  }
+
+  .miniplayer-painel {
+    width: 100%;
+    max-height: 72vh;
+  }
+}
