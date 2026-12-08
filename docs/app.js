@@ -1615,6 +1615,26 @@ function ehFracaoGuiada(questao) {
   return ehFracaoMedia(questao) || ehFracaoDificil(questao);
 }
 
+function ehSubtracaoFracao(questao) {
+  return ehFracao(questao) && questao.operacao === 'SUBTRACAO';
+}
+
+function simboloOperacaoFracao(questao) {
+  return ehSubtracaoFracao(questao) ? '−' : '+';
+}
+
+function verboOperacaoFracao(questao) {
+  return ehSubtracaoFracao(questao) ? 'subtraia' : 'some';
+}
+
+function tituloAcaoFracao(questao) {
+  return ehSubtracaoFracao(questao) ? 'Subtraia' : 'Some';
+}
+
+function rotuloResultadoFracao(questao) {
+  return ehSubtracaoFracao(questao) ? 'Subtração final' : 'Soma final';
+}
+
 function calcularMdcFracao(numeroA, numeroB) {
   let a = Math.abs(Math.trunc(Number(numeroA) || 0));
   let b = Math.abs(Math.trunc(Number(numeroB) || 0));
@@ -1708,6 +1728,7 @@ function fracoesEquivalentes(questao) {
   const numeradorEquivalenteB = Number.isInteger(Number(questao.numeradorEquivalenteB))
     ? Number(questao.numeradorEquivalenteB)
     : numeradorB * fatorB;
+  const subtracao = ehSubtracaoFracao(questao);
   const equivalentes = {
     denominadorA,
     denominadorB,
@@ -1716,7 +1737,9 @@ function fracoesEquivalentes(questao) {
     fatorB,
     numeradorEquivalenteA,
     numeradorEquivalenteB,
-    numeradorSoma: numeradorEquivalenteA + numeradorEquivalenteB,
+    numeradorSoma: subtracao
+      ? numeradorEquivalenteA - numeradorEquivalenteB
+      : numeradorEquivalenteA + numeradorEquivalenteB,
   };
 
   if (questao.numeroC !== undefined && questao.numeroC !== null) {
@@ -1729,7 +1752,9 @@ function fracoesEquivalentes(questao) {
     equivalentes.denominadorC = denominadorC;
     equivalentes.fatorC = fatorC;
     equivalentes.numeradorEquivalenteC = numeradorEquivalenteC;
-    equivalentes.numeradorSoma += numeradorEquivalenteC;
+    equivalentes.numeradorSoma += subtracao
+      ? -numeradorEquivalenteC
+      : numeradorEquivalenteC;
   }
 
   return equivalentes;
@@ -1923,7 +1948,7 @@ function descreverConversaoFracaoMedia(cartao, comum, numerador, denominador) {
 
 function tipoNumeroDisponivel(operacao, tipoNumero) {
   if (tipoNumero === 'FRACOES') {
-    return operacao === 'SOMA';
+    return operacao === 'SOMA' || operacao === 'SUBTRACAO';
   }
   return tipoNumero === 'INTEIROS' || tipoNumero === 'DECIMAIS';
 }
@@ -1964,8 +1989,11 @@ function seletoresDicaAtualFracao(estado, el) {
   const denominador = textoDenominador === '' ? null : Number(textoDenominador);
 
   let alvo = null;
+  const numeradorEsperado = ehSubtracaoFracao(questao)
+    ? questao.numeroA - questao.numeroB
+    : questao.numeroA + questao.numeroB;
   if (estado.questaoRespondida) {
-    if (numerador !== questao.numeroA + questao.numeroB) {
+    if (numerador !== numeradorEsperado) {
       alvo = 'numeradorErro';
     } else if (denominador !== questao.denominador) {
       alvo = 'denominadorErro';
@@ -3011,8 +3039,8 @@ function atualizarTipoNumero(estado, el) {
   if (botaoFracao) {
     botaoFracao.disabled = !disponivel;
     botaoFracao.title = disponivel
-      ? 'Frações na adição'
-      : 'Frações disponíveis na adição';
+      ? 'Frações na adição e subtração'
+      : 'Frações disponíveis na adição e subtração';
   }
   if (el.grupoTipoNumero) {
     el.grupoTipoNumero.hidden = false;
@@ -4968,6 +4996,7 @@ function configurarCamposFracaoResposta(campoNumerador, campoDenominador, aoVali
 
 function renderFracao(estado, el) {
   const questao = estado.questao;
+  const subtracao = ehSubtracaoFracao(questao);
   el.conta.innerHTML = '';
 
   const lousa = document.createElement('div');
@@ -4977,7 +5006,7 @@ function renderFracao(estado, el) {
   cabecalho.className = 'fracao-cabecalho';
   const titulo = document.createElement('h3');
   titulo.className = 'fracao-titulo';
-  titulo.textContent = 'Some as frações';
+  titulo.textContent = subtracao ? 'Subtraia as frações' : 'Some as frações';
   const selo = document.createElement('span');
   selo.className = 'fracao-selo';
   selo.textContent = 'Denominadores iguais';
@@ -4995,7 +5024,7 @@ function renderFracao(estado, el) {
 
   const operadorSoma = document.createElement('span');
   operadorSoma.className = 'fracao-operador';
-  operadorSoma.textContent = '+';
+  operadorSoma.textContent = simboloOperacaoFracao(questao);
   operadorSoma.setAttribute('aria-hidden', 'true');
 
   const parcelaB = document.createElement('div');
@@ -5030,7 +5059,9 @@ function renderFracao(estado, el) {
 
   const nota = document.createElement('p');
   nota.className = 'fracao-nota';
-  nota.textContent = 'As partes coloridas mostram o numerador. Some as partes e mantenha o mesmo denominador.';
+  nota.textContent = subtracao
+    ? 'As partes coloridas mostram o numerador. Subtraia as partes e mantenha o mesmo denominador.'
+    : 'As partes coloridas mostram o numerador. Some as partes e mantenha o mesmo denominador.';
 
   lousa.append(cabecalho, exercicio, nota);
   el.conta.appendChild(lousa);
@@ -5318,11 +5349,103 @@ function criarCampoConversaoFracaoMedia(fracao, campo, rotulo) {
   return input;
 }
 
+const TEMAS_SETAS_CONVERSAO_FRACAO = {
+  divisao: 'laranja',
+  multiplicacao: 'roxa',
+};
+
+function formatarValorFluxoConversaoFracao(valor) {
+  if (valor === null || valor === undefined || valor === '') {
+    return '?';
+  }
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? String(Math.trunc(numero)) : '?';
+}
+
+/*
+- Descreve o fluxo visual da conversão: de onde vêm os números da divisão
+- (MMC e denominador) e da multiplicação (resultado da divisão e numerador).
+ */
+function descreverFluxoConversaoFracao(dados = {}) {
+  return {
+    divisao: {
+      tema: TEMAS_SETAS_CONVERSAO_FRACAO.divisao,
+      fontes: [
+        {
+          chave: 'mmc',
+          rotulo: 'MMC',
+          valor: formatarValorFluxoConversaoFracao(dados.comum),
+        },
+        {
+          chave: 'denominador',
+          rotulo: 'denominador',
+          valor: formatarValorFluxoConversaoFracao(dados.denominador),
+        },
+      ],
+    },
+    multiplicacao: {
+      tema: TEMAS_SETAS_CONVERSAO_FRACAO.multiplicacao,
+      fontes: [
+        {
+          chave: 'resultado',
+          rotulo: 'resultado',
+          valor: formatarValorFluxoConversaoFracao(dados.resultado),
+        },
+        {
+          chave: 'numerador',
+          rotulo: 'numerador',
+          valor: formatarValorFluxoConversaoFracao(dados.numerador),
+        },
+      ],
+    },
+  };
+}
+
+function criarSetaFluxoConversaoFracao(tema, rotulo) {
+  const seta = document.createElement('span');
+  seta.className = 'fracao-fluxo-seta fracao-fluxo-seta-' + tema;
+  seta.setAttribute('aria-hidden', 'true');
+  seta.setAttribute('title', rotulo || '');
+  return seta;
+}
+
+function criarFonteFluxoConversaoFracao(fonte, tema) {
+  const elemento = document.createElement('span');
+  elemento.className = 'fracao-fluxo-fonte fracao-fluxo-fonte-' + tema;
+  const rotulo = document.createElement('span');
+  rotulo.className = 'fracao-fluxo-fonte-rotulo';
+  rotulo.textContent = fonte.rotulo;
+  const valor = document.createElement('strong');
+  valor.className = 'fracao-fluxo-fonte-valor';
+  valor.textContent = fonte.valor;
+  elemento.append(rotulo, valor);
+  return { elemento, valor };
+}
+
+function criarFluxoConversaoFracao(descricao) {
+  const fluxo = document.createElement('div');
+  fluxo.className = 'fracao-rascunho-fluxo fracao-rascunho-fluxo-' + descricao.tema;
+  fluxo.setAttribute('aria-hidden', 'true');
+  const fontes = {};
+  descricao.fontes.forEach((fonte) => {
+    const grupo = document.createElement('span');
+    grupo.className = 'fracao-fluxo-grupo';
+    const criada = criarFonteFluxoConversaoFracao(fonte, descricao.tema);
+    fontes[fonte.chave] = criada;
+    grupo.append(
+      criada.elemento,
+      criarSetaFluxoConversaoFracao(descricao.tema, fonte.rotulo),
+    );
+    fluxo.appendChild(grupo);
+  });
+  return { elemento: fluxo, fontes };
+}
+
 /*
 - Desenha o rascunho de uma fração como no caderno:
 - MMC ÷ denominador = fator e fator × numerador = novo numerador.
  */
-function criarRascunhoConversaoFracao(dados) {
+function criarRascunhoConversaoFracao(dados, opcoes = {}) {
   const {
     fracao,
     numerador,
@@ -5331,6 +5454,7 @@ function criarRascunhoConversaoFracao(dados) {
     fator,
     numeradorEquivalente,
   } = dados;
+  const comSetas = Boolean(opcoes.comSetas);
 
   const cartao = document.createElement('div');
   cartao.className = 'fracao-rascunho';
@@ -5404,7 +5528,28 @@ function criarRascunhoConversaoFracao(dados) {
     ),
   );
 
-  contas.append(linhaDivisao, linhaMultiplicacao, status);
+  let fonteResultado = null;
+  if (comSetas) {
+    const descricao = descreverFluxoConversaoFracao({
+      comum,
+      denominador,
+      numerador,
+      resultado: null,
+    });
+    const fluxoDivisao = criarFluxoConversaoFracao(descricao.divisao);
+    const fluxoMultiplicacao = criarFluxoConversaoFracao(descricao.multiplicacao);
+    fonteResultado = fluxoMultiplicacao.fontes.resultado?.valor ?? null;
+    cartao.classList.add('fracao-rascunho-com-setas');
+    contas.append(
+      fluxoDivisao.elemento,
+      linhaDivisao,
+      fluxoMultiplicacao.elemento,
+      linhaMultiplicacao,
+      status,
+    );
+  } else {
+    contas.append(linhaDivisao, linhaMultiplicacao, status);
+  }
   cartao.append(titulo, original, contas, resultado);
 
   return {
@@ -5412,6 +5557,7 @@ function criarRascunhoConversaoFracao(dados) {
     campoFator,
     campoNumerador,
     espelho,
+    fonteResultado,
     status,
     resultado,
   };
@@ -5432,6 +5578,7 @@ function criarBloqueioFracaoMedia(texto) {
 
 function renderFracaoMedia(estado, el) {
   const questao = estado.questao;
+  const subtracao = ehSubtracaoFracao(questao);
   const equivalentes = fracoesEquivalentes(questao);
   const comum = equivalentes ? equivalentes.denominadorComum : 0;
   el.conta.innerHTML = '';
@@ -5443,7 +5590,7 @@ function renderFracaoMedia(estado, el) {
   cabecalho.className = 'fracao-cabecalho';
   const titulo = document.createElement('h3');
   titulo.className = 'fracao-titulo';
-  titulo.textContent = 'Some as frações';
+  titulo.textContent = subtracao ? 'Subtraia as frações' : 'Some as frações';
   const selo = document.createElement('span');
   selo.className = 'fracao-selo';
   selo.textContent = 'Denominadores diferentes';
@@ -5451,11 +5598,12 @@ function renderFracaoMedia(estado, el) {
 
   const etapas = document.createElement('div');
   etapas.className = 'fracao-etapas';
-  etapas.setAttribute('aria-label', 'Etapas da soma de frações');
+  etapas.setAttribute('aria-label', 'Etapas da ' + (subtracao ? 'subtração' : 'soma')
+    + ' de frações');
   etapas.append(
     criarEtapaFracao(1, 'Fatoração e MMC', 'ativa'),
     criarEtapaFracao(2, 'Divide e multiplica', 'aguardando'),
-    criarEtapaFracao(3, 'Soma final', 'aguardando'),
+    criarEtapaFracao(3, rotuloResultadoFracao(questao), 'aguardando'),
   );
 
   const painel1 = document.createElement('section');
@@ -5475,7 +5623,7 @@ function renderFracaoMedia(estado, el) {
       'fracao-barra-parcela fracao-barra-original',
       rotuloBarraFracao(questao.numeroA, questao.denominadorA),
     ),
-    criarOperadorFracao('+'),
+    criarOperadorFracao(simboloOperacaoFracao(questao)),
     criarParcelaFracao(
       questao.numeroB,
       questao.denominadorB,
@@ -5501,7 +5649,10 @@ function renderFracaoMedia(estado, el) {
   campoComum.maxLength = 3;
   campoComum.readOnly = true;
   campoComum.tabIndex = -1;
-  campoComum.setAttribute('aria-label', 'Denominador comum da soma');
+  campoComum.setAttribute(
+    'aria-label',
+    'Denominador comum da ' + (subtracao ? 'subtração' : 'soma'),
+  );
   campoComum.setAttribute('placeholder', '?');
   const barraComum = document.createElement('div');
   barraComum.className = 'fracao-comum-barra';
@@ -5563,7 +5714,7 @@ function renderFracaoMedia(estado, el) {
       comum: equivalentes.denominadorComum,
       fator: equivalentes.fatorA,
       numeradorEquivalente: equivalentes.numeradorEquivalenteA,
-    });
+    }, { comSetas: true });
     rascunhoB = criarRascunhoConversaoFracao({
       fracao: 'B',
       numerador: questao.numeroB,
@@ -5571,7 +5722,7 @@ function renderFracaoMedia(estado, el) {
       comum: equivalentes.denominadorComum,
       fator: equivalentes.fatorB,
       numeradorEquivalente: equivalentes.numeradorEquivalenteB,
-    });
+    }, { comSetas: true });
     conversoes.append(rascunhoA.elemento, rascunhoB.elemento);
   }
   conteudo2.append(instrucao2, conversoes);
@@ -5580,12 +5731,13 @@ function renderFracaoMedia(estado, el) {
   const painel3 = document.createElement('section');
   painel3.className = 'fracao-etapa-painel fracao-etapa-painel-3 bloqueada';
   const bloqueio3 = criarBloqueioFracaoMedia(
-    'Complete as conversões do Passo 2 para liberar a soma final.',
+    'Complete as conversões do Passo 2 para liberar a '
+      + (subtracao ? 'subtração final.' : 'soma final.'),
   );
   const conteudo3 = document.createElement('div');
   conteudo3.className = 'fracao-etapa-conteudo';
   conteudo3.hidden = true;
-  conteudo3.append(criarCabecalhoPassoFracaoMedia(3, 'Soma final'));
+  conteudo3.append(criarCabecalhoPassoFracaoMedia(3, rotuloResultadoFracao(questao)));
   const instrucao3 = document.createElement('p');
   instrucao3.className = 'fracao-etapa-instrucao';
   const mmcInjetado3 = document.createElement('strong');
@@ -5594,7 +5746,7 @@ function renderFracaoMedia(estado, el) {
   instrucao3.append(
     'Com os denominadores iguais em ',
     mmcInjetado3,
-    ', some apenas os numeradores e escreva a fração final.',
+    ', ' + verboOperacaoFracao(questao) + ' apenas os numeradores e escreva a fração final.',
   );
   const exercicioFinal = document.createElement('div');
   exercicioFinal.className = 'fracao-exercicio fracao-exercicio-final';
@@ -5624,7 +5776,7 @@ function renderFracaoMedia(estado, el) {
           equivalentes.denominadorComum,
         ),
       ),
-      criarOperadorFracao('+'),
+      criarOperadorFracao(simboloOperacaoFracao(questao)),
       criarParcelaFracao(
         equivalentes.numeradorEquivalenteB,
         equivalentes.denominadorComum,
@@ -5643,7 +5795,8 @@ function renderFracaoMedia(estado, el) {
 
   const nota = document.createElement('p');
   nota.className = 'fracao-nota';
-  nota.textContent = 'No caderno: encontre o MMC, converta as frações e só então some os numeradores.';
+  nota.textContent = 'No caderno: encontre o MMC, converta as frações e só então '
+    + verboOperacaoFracao(questao) + ' os numeradores.';
 
   lousa.append(cabecalho, etapas, painel1, painel2, painel3, nota);
   el.conta.appendChild(lousa);
@@ -5736,7 +5889,7 @@ function renderFracaoMedia(estado, el) {
   }
 }
 
-function criarBlocoSomaFracao(denominadorComum) {
+function criarBlocoSomaFracao(denominadorComum, questao) {
   const bloco = document.createElement('div');
   bloco.className = 'fracao-bloco fracao-bloco-soma';
 
@@ -5746,7 +5899,11 @@ function criarBlocoSomaFracao(denominadorComum) {
   campoNumerador.inputMode = 'numeric';
   campoNumerador.autocomplete = 'off';
   campoNumerador.maxLength = 3;
-  campoNumerador.setAttribute('aria-label', 'Numerador da soma das três frações');
+  campoNumerador.setAttribute(
+    'aria-label',
+    'Numerador da ' + (ehSubtracaoFracao(questao) ? 'subtração' : 'soma')
+      + ' das três frações',
+  );
   campoNumerador.setAttribute('placeholder', '?');
 
   const linha = document.createElement('span');
@@ -5761,7 +5918,7 @@ function criarBlocoSomaFracao(denominadorComum) {
   return { elemento: bloco, campoNumerador };
 }
 
-function criarCartaoSimplificacaoFracao(simplificacao) {
+function criarCartaoSimplificacaoFracao(simplificacao, questao) {
   const cartao = document.createElement('div');
   cartao.className = 'fracao-simplificacao';
 
@@ -5769,7 +5926,9 @@ function criarCartaoSimplificacaoFracao(simplificacao) {
   resumo.className = 'fracao-simplificacao-resumo';
   const rotuloSoma = document.createElement('span');
   rotuloSoma.className = 'fracao-simplificacao-rotulo';
-  rotuloSoma.textContent = 'Sua soma:';
+  rotuloSoma.textContent = ehSubtracaoFracao(questao)
+    ? 'Sua subtração:'
+    : 'Sua soma:';
   resumo.append(
     rotuloSoma,
     criarBlocoFracao(
@@ -5829,6 +5988,7 @@ function criarCartaoSimplificacaoFracao(simplificacao) {
 
 function renderFracaoDificil(estado, el) {
   const questao = estado.questao;
+  const subtracao = ehSubtracaoFracao(questao);
   const equivalentes = fracoesEquivalentes(questao);
   const simplificacao = simplificacaoFracao(questao);
   const comum = equivalentes ? equivalentes.denominadorComum : 0;
@@ -5843,7 +6003,7 @@ function renderFracaoDificil(estado, el) {
   cabecalho.className = 'fracao-cabecalho';
   const titulo = document.createElement('h3');
   titulo.className = 'fracao-titulo';
-  titulo.textContent = 'Some as três frações';
+  titulo.textContent = subtracao ? 'Subtraia as três frações' : 'Some as três frações';
   const selo = document.createElement('span');
   selo.className = 'fracao-selo';
   selo.textContent = 'Três denominadores diferentes';
@@ -5851,11 +6011,12 @@ function renderFracaoDificil(estado, el) {
 
   const etapas = document.createElement('div');
   etapas.className = 'fracao-etapas';
-  etapas.setAttribute('aria-label', 'Etapas da soma de frações');
+  etapas.setAttribute('aria-label', 'Etapas da ' + (subtracao ? 'subtração' : 'soma')
+    + ' de frações');
   etapas.append(
     criarEtapaFracao(1, 'Fatoração e MMC', 'ativa'),
     criarEtapaFracao(2, 'Divide e multiplica', 'aguardando'),
-    criarEtapaFracao(3, 'Soma final', 'aguardando'),
+    criarEtapaFracao(3, rotuloResultadoFracao(questao), 'aguardando'),
   );
   if (precisaSimplificar) {
     etapas.append(criarEtapaFracao(4, 'Simplificar (MDC)', 'aguardando'));
@@ -5873,7 +6034,7 @@ function renderFracaoDificil(estado, el) {
   exercicioOriginal.className = 'fracao-exercicio fracao-exercicio-media fracao-exercicio-tres';
   parcelas.forEach((parcela, indice) => {
     if (indice > 0) {
-      exercicioOriginal.appendChild(criarOperadorFracao('+'));
+      exercicioOriginal.appendChild(criarOperadorFracao(simboloOperacaoFracao(questao)));
     }
     exercicioOriginal.appendChild(criarParcelaFracao(
       parcela.numerador,
@@ -5884,11 +6045,11 @@ function renderFracaoDificil(estado, el) {
   });
 
   const blocoComum = document.createElement('div');
-  blocoComum.className = 'fracao-comum fracao-mmc fracao-mmc-resultado-comum';
+  blocoComum.className = 'fracao-comum fracao-mmc fracao-mmc-resultado-comum fracao-mmc-limpo';
   const rotuloComum = document.createElement('label');
   rotuloComum.className = 'fracao-comum-rotulo';
   rotuloComum.htmlFor = 'fracao-campo-comum';
-  rotuloComum.textContent = 'MMC encontrado (denominador comum)';
+  rotuloComum.textContent = 'MMC encontrado';
   const controlesComum = document.createElement('div');
   controlesComum.className = 'fracao-comum-controles';
   const campoComum = document.createElement('input');
@@ -5900,17 +6061,12 @@ function renderFracaoDificil(estado, el) {
   campoComum.maxLength = 3;
   campoComum.readOnly = true;
   campoComum.tabIndex = -1;
-  campoComum.setAttribute('aria-label', 'Denominador comum da soma');
+  campoComum.setAttribute(
+    'aria-label',
+    'Denominador comum da ' + (subtracao ? 'subtração' : 'soma'),
+  );
   campoComum.setAttribute('placeholder', '?');
-  const barraComum = document.createElement('div');
-  barraComum.className = 'fracao-comum-barra';
-  barraComum.appendChild(criarBarraFracao(
-    0,
-    parcelas.reduce((maior, parcela) => Math.max(maior, parcela.denominador), 1),
-    'fracao-barra-comum',
-    'Barra de fatias do denominador comum',
-  ));
-  controlesComum.append(campoComum, barraComum);
+  controlesComum.append(campoComum);
   blocoComum.append(rotuloComum, controlesComum);
 
   const blocoFatoracao = document.createElement('div');
@@ -5966,7 +6122,7 @@ function renderFracaoDificil(estado, el) {
         comum: equivalentes.denominadorComum,
         fator: equivalentes[chaveFator],
         numeradorEquivalente: equivalentes[chaveNumerador],
-      });
+      }, { comSetas: true });
       dadosConversoes[chave] = rascunho;
       conversoes.appendChild(rascunho.elemento);
     });
@@ -5977,12 +6133,13 @@ function renderFracaoDificil(estado, el) {
   const painel3 = document.createElement('section');
   painel3.className = 'fracao-etapa-painel fracao-etapa-painel-3 bloqueada';
   const bloqueio3 = criarBloqueioFracaoMedia(
-    'Complete as conversões do Passo 2 para liberar a soma final.',
+    'Complete as conversões do Passo 2 para liberar a '
+      + (subtracao ? 'subtração final.' : 'soma final.'),
   );
   const conteudo3 = document.createElement('div');
   conteudo3.className = 'fracao-etapa-conteudo';
   conteudo3.hidden = true;
-  conteudo3.append(criarCabecalhoPassoFracaoMedia(3, 'Soma final'));
+  conteudo3.append(criarCabecalhoPassoFracaoMedia(3, rotuloResultadoFracao(questao)));
   const instrucao3 = document.createElement('p');
   instrucao3.className = 'fracao-etapa-instrucao';
   const mmcInjetado3 = document.createElement('strong');
@@ -5991,14 +6148,16 @@ function renderFracaoDificil(estado, el) {
   instrucao3.append(
     'Com os denominadores iguais em ',
     mmcInjetado3,
-    ', some apenas os numeradores e escreva o resultado da soma.',
+    ', ' + verboOperacaoFracao(questao)
+      + ' apenas os numeradores e escreva o resultado da '
+      + (subtracao ? 'subtração.' : 'soma.'),
   );
   const exercicioFinal = document.createElement('div');
   exercicioFinal.className = 'fracao-exercicio fracao-exercicio-final fracao-exercicio-tres';
   if (equivalentes) {
     parcelas.forEach((parcela, indice) => {
       if (indice > 0) {
-        exercicioFinal.appendChild(criarOperadorFracao('+'));
+        exercicioFinal.appendChild(criarOperadorFracao(simboloOperacaoFracao(questao)));
       }
       exercicioFinal.appendChild(criarParcelaFracao(
         equivalentes['numeradorEquivalente' + parcela.chave],
@@ -6019,11 +6178,12 @@ function renderFracaoDificil(estado, el) {
   let cartaoSimplificacao = null;
 
   if (precisaSimplificar) {
-    blocoSoma = criarBlocoSomaFracao(comum);
+    blocoSoma = criarBlocoSomaFracao(comum, questao);
     const statusSoma = document.createElement('p');
     statusSoma.className = 'fracao-soma-status';
     statusSoma.setAttribute('role', 'status');
-    statusSoma.textContent = 'Some os três numeradores e mantenha o denominador comum.';
+    statusSoma.textContent = tituloAcaoFracao(questao)
+      + ' os três numeradores e mantenha o denominador comum.';
     exercicioFinal.append(blocoSoma.elemento, statusSoma);
     conteudo3.append(instrucao3, exercicioFinal, statusSoma);
   } else {
@@ -6052,7 +6212,8 @@ function renderFracaoDificil(estado, el) {
     painel4 = document.createElement('section');
     painel4.className = 'fracao-etapa-painel fracao-etapa-painel-4 bloqueada';
     const bloqueio4 = criarBloqueioFracaoMedia(
-      'Conclua a soma do Passo 3 para liberar a simplificação.',
+      'Conclua a ' + (subtracao ? 'subtração' : 'soma')
+        + ' do Passo 3 para liberar a simplificação.',
     );
     const conteudo4 = document.createElement('div');
     conteudo4.className = 'fracao-etapa-conteudo';
@@ -6060,8 +6221,9 @@ function renderFracaoDificil(estado, el) {
     conteudo4.append(criarCabecalhoPassoFracaoMedia(4, 'Simplificação (MDC)'));
     const instrucao4 = document.createElement('p');
     instrucao4.className = 'fracao-etapa-instrucao';
-    instrucao4.textContent = 'A fração da soma ainda pode ser simplificada. Divida o numerador e o denominador pelo mesmo divisor comum.';
-    cartaoSimplificacao = criarCartaoSimplificacaoFracao(simplificacao);
+    instrucao4.textContent = 'O resultado da ' + (subtracao ? 'subtração' : 'soma')
+      + ' ainda pode ser simplificado. Divida o numerador e o denominador pelo mesmo divisor comum.';
+    cartaoSimplificacao = criarCartaoSimplificacaoFracao(simplificacao, questao);
     conteudo4.append(instrucao4, cartaoSimplificacao.elemento);
     painel4.append(bloqueio4, conteudo4);
   }
@@ -6069,8 +6231,11 @@ function renderFracaoDificil(estado, el) {
   const nota = document.createElement('p');
   nota.className = 'fracao-nota';
   nota.textContent = precisaSimplificar
-    ? 'No caderno: encontre o MMC, converta as três frações, some e simplifique o resultado pelo MDC.'
-    : 'No caderno: encontre o MMC, converta as três frações e só então some os numeradores.';
+    ? 'No caderno: encontre o MMC, converta as três frações, '
+      + (subtracao ? 'subtraia' : 'some')
+      + ' e simplifique o resultado pelo MDC.'
+    : 'No caderno: encontre o MMC, converta as três frações e só então '
+      + verboOperacaoFracao(questao) + ' os numeradores.';
 
   lousa.append(cabecalho, etapas, painel1, painel2, painel3);
   if (painel4) {
@@ -6120,7 +6285,6 @@ function renderFracaoDificil(estado, el) {
       campoComum,
       lousa,
       paineis: [painel1, painel2, painel3, painel4].filter(Boolean),
-      barraComum,
       conversoes: dadosConversoes,
       parcelas,
       equivalentes,
@@ -6331,9 +6495,11 @@ function atualizarEtapasFracaoDificil(estado, el, dados) {
     const denominadorOriginal = parcela ? parcela.denominador : 1;
     conversao.campoFator.disabled = !passo1;
     conversao.campoNumerador.disabled = !passo1;
-    conversao.espelho.textContent = cartao.fator === null
-      ? '?'
-      : String(cartao.fator);
+    const fatorTexto = cartao.fator === null ? '?' : String(cartao.fator);
+    conversao.espelho.textContent = fatorTexto;
+    if (conversao.fonteResultado) {
+      conversao.fonteResultado.textContent = fatorTexto;
+    }
     conversao.resultado.hidden = !cartao.completa;
     conversao.elemento.classList.toggle('correto', cartao.completa);
     const temErro = (cartao.fator !== null && !cartao.fatorCorreto)
@@ -6363,9 +6529,12 @@ function atualizarEtapasFracaoDificil(estado, el, dados) {
       if (correta) {
         dados.statusSoma.textContent = 'Isso! Agora simplifique o resultado no próximo passo.';
       } else if (soma === null) {
-        dados.statusSoma.textContent = 'Some os três numeradores e mantenha o denominador comum.';
+        dados.statusSoma.textContent = tituloAcaoFracao(questao)
+          + ' os três numeradores e mantenha o denominador comum.';
       } else {
-        dados.statusSoma.textContent = 'Confira a soma dos três numeradores.';
+        dados.statusSoma.textContent = 'Confira a '
+          + (ehSubtracaoFracao(questao) ? 'subtração' : 'soma')
+          + ' dos três numeradores.';
       }
     }
   }
@@ -6569,7 +6738,9 @@ function animarFracaoCorreta(questao, el) {
     ? Number(simplificacao && simplificacao.precisaSimplificar
       ? simplificacao.numerador
       : (equivalentes && equivalentes.numeradorSoma)) || 0
-    : Number(questao.numeroA) + Number(questao.numeroB);
+    : (ehSubtracaoFracao(questao)
+      ? Number(questao.numeroA) - Number(questao.numeroB)
+      : Number(questao.numeroA) + Number(questao.numeroB));
 
   if (lousa) {
     lousa.classList.add('fracao-acerto');
@@ -8034,12 +8205,17 @@ function atualizarDica(estado, el) {
     return;
   }
   if (ehFracao(estado.questao)) {
+    const subtracao = ehSubtracaoFracao(estado.questao);
     if (ehFracaoDificil(estado.questao)) {
-      el.dica.textContent = 'Siga o caderno: no Passo 1 fatore os três denominadores juntos para achar o MMC; no Passo 2 divida o MMC por cada denominador e multiplique pelo numerador; no Passo 3 some os três numeradores e, se a fração puder ser simplificada, use o MDC no Passo 4.';
+      el.dica.textContent = 'Siga o caderno: no Passo 1 fatore os três denominadores juntos para achar o MMC; no Passo 2 divida o MMC por cada denominador e multiplique pelo numerador; no Passo 3 '
+        + (subtracao ? 'subtraia' : 'some')
+        + ' os três numeradores e, se a fração puder ser simplificada, use o MDC no Passo 4.';
     } else if (ehFracaoMedia(estado.questao)) {
-      el.dica.textContent = 'Siga o caderno: no Passo 1 encontre o MMC nas listas de múltiplos; no Passo 2 divida o MMC pelo denominador e multiplique pelo numerador; no Passo 3 some os numeradores.';
+      el.dica.textContent = 'Siga o caderno: no Passo 1 encontre o MMC nas listas de múltiplos; no Passo 2 divida o MMC pelo denominador e multiplique pelo numerador; no Passo 3 '
+        + (subtracao ? 'subtraia' : 'some') + ' os numeradores.';
     } else {
-      el.dica.textContent = 'Some os numeradores e mantenha o mesmo denominador. As partes coloridas das barras mostram quantas partes cada fração tem.';
+      el.dica.textContent = (subtracao ? 'Subtraia' : 'Some')
+        + ' os numeradores e mantenha o mesmo denominador. As partes coloridas das barras mostram quantas partes cada fração tem.';
     }
   } else if (estado.questao.operacao === 'SOMA') {
     el.dica.textContent = ehSomaDecimal(estado.questao)
@@ -8130,7 +8306,11 @@ async function validarResposta(estado, el) {
       const quantos = ehFracaoDificil(questao) ? 'três' : 'dois';
 
       if (comum === null) {
-        mostrarAviso(el, 'Descubra o denominador comum antes de somar. ✏️');
+        mostrarAviso(
+          el,
+          'Descubra o denominador comum antes de '
+            + verboOperacaoFracao(questao) + '. ✏️',
+        );
         el.conta.querySelector('.fracao-campo-comum')?.focus();
         return;
       }
@@ -8170,7 +8350,8 @@ async function validarResposta(estado, el) {
           if (soma === null || soma !== equivalentes.numeradorSoma) {
             mostrarAviso(
               el,
-              'Some os três numeradores no Passo 3 antes de simplificar. ✏️',
+              tituloAcaoFracao(questao)
+                + ' os três numeradores no Passo 3 antes de simplificar. ✏️',
             );
             el.conta.querySelector('.fracao-soma-numerador')?.focus();
             return;
@@ -8779,6 +8960,11 @@ if (typeof module !== 'undefined' && module.exports) {
     ehFracaoMedia,
     ehFracaoDificil,
     ehFracaoGuiada,
+    ehSubtracaoFracao,
+    simboloOperacaoFracao,
+    verboOperacaoFracao,
+    tituloAcaoFracao,
+    rotuloResultadoFracao,
     calcularMdcFracao,
     calcularMmcFracao,
     calcularMmcListaFracao,
@@ -8797,6 +8983,9 @@ if (typeof module !== 'undefined' && module.exports) {
     lerConversoesFracaoMedia,
     avaliarConversoesFracaoMedia,
     descreverConversaoFracaoMedia,
+    TEMAS_SETAS_CONVERSAO_FRACAO,
+    formatarValorFluxoConversaoFracao,
+    descreverFluxoConversaoFracao,
     tipoNumeroDisponivel,
     rotuloBarraFracao,
     seletoresDicaFracao,
