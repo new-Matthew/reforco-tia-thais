@@ -217,7 +217,10 @@ test('diagnosticarConferencia confere a soma coluna a coluna', () => {
   const errado = app.diagnosticarConferencia(estado, el);
   assert.equal(errado.todosCorretos, false);
   assert.equal(errado.divergentes.length, 1);
-  assert.equal(errado.mensagem, 'A unidade está certa! Confira a dezena.');
+  assert.equal(
+    errado.mensagem,
+    'A unidade está certa! Confira o resultado final na dezena.',
+  );
 });
 
 test('diagnosticarConferencia aponta a coluna errada na multiplicação simples', () => {
@@ -242,7 +245,7 @@ test('diagnosticarConferencia aponta a coluna errada na multiplicação simples'
   dezena.value = '4';
   const diagnostico = app.diagnosticarConferencia(estado, el);
   assert.equal(diagnostico.divergentes.length, 1);
-  assert.match(diagnostico.mensagem, /Confira o resultado\./);
+  assert.match(diagnostico.mensagem, /Confira o resultado final na dezena\./);
   assert.equal(diagnostico.sugestaoTabuada, 3);
   assert.match(diagnostico.mensagem, /abra a tabuada do 3/);
 });
@@ -314,7 +317,7 @@ test('diagnosticarConferencia valida MMC, conversões e resultado da fração', 
   assert.equal(diagnostico.divergentes.length, 1);
   assert.equal(
     diagnostico.mensagem,
-    'O denominador comum está certo! Confira o numerador.',
+    'O denominador comum está certo! Confira o numerador final.',
   );
 });
 
@@ -330,6 +333,7 @@ test('aplicarDiagnosticoFeedback destaca o campo divergente e mostra a mensagem'
       },
     },
     feedback: { textContent: '', hidden: true },
+    dica: { textContent: '', hidden: false },
   };
   const diagnostico = Feedback.diagnosticar([
     item('5', 5, 'unidade', 'a unidade'),
@@ -343,4 +347,150 @@ test('aplicarDiagnosticoFeedback destaca o campo divergente e mostra a mensagem'
   assert.equal(campo.conjunto.has(Feedback.CLASSE_DIVERGENTE), true);
   assert.equal(el.feedback.hidden, false);
   assert.equal(el.feedback.textContent, 'A unidade está certa! Confira a dezena.');
+  assert.equal(el.dica.hidden, true);
+});
+
+test('pedir dica restaura a dica geral escondida pela conferência', () => {
+  const dica = { textContent: '', hidden: true };
+  const el = {
+    conta: {
+      querySelectorAll() {
+        return [];
+      },
+      querySelector() {
+        return null;
+      },
+    },
+    feedback: { textContent: '', hidden: true },
+    dica,
+  };
+  const estado = {
+    questao: {
+      operacao: 'SOMA',
+      dificuldade: 'FACIL',
+      tipoNumero: 'INTEIROS',
+      numeroA: 23,
+      numeroB: 15,
+    },
+  };
+
+  app.mostrarDicaGeral(estado, el);
+
+  assert.equal(dica.hidden, false);
+  assert.match(dica.textContent, /Some os números/);
+});
+
+test('diagnosticarConferencia nomeia a origem e o destino do vai um', () => {
+  const carry = campoFalso('0', { dataset: { coluna: '1' } });
+  const el = {
+    conta: criarConta({}, { '.caixa-vai-um[data-coluna]': [carry] }),
+  };
+  const estado = {
+    questao: {
+      operacao: 'SOMA',
+      dificuldade: 'FACIL',
+      tipoNumero: 'INTEIROS',
+      numeroA: 27,
+      numeroB: 15,
+    },
+  };
+
+  const diagnostico = app.diagnosticarConferencia(estado, el);
+
+  assert.equal(diagnostico.divergentes.length, 1);
+  assert.equal(
+    diagnostico.mensagem,
+    "Confira o 'vai um' da unidade para a dezena.",
+  );
+});
+
+test('diagnosticarConferencia nomeia a coluna do empréstimo', () => {
+  const celula = campoFalso('', { dataset: { tipo: 'operandoA', coluna: '1' } });
+  const el = {
+    conta: criarConta(
+      {},
+      { '.celula-digito[data-tipo="operandoA"][data-coluna]': [celula] },
+    ),
+  };
+  const estado = {
+    questao: {
+      operacao: 'SUBTRACAO',
+      dificuldade: 'DIFICIL',
+      tipoNumero: 'INTEIROS',
+      numeroA: 52,
+      numeroB: 28,
+    },
+    emprestimos: new Set(),
+  };
+
+  const diagnostico = app.diagnosticarConferencia(estado, el);
+
+  assert.equal(diagnostico.divergentes.length, 1);
+  assert.match(diagnostico.mensagem, /Confira o empréstimo da dezena\./);
+});
+
+test('diagnosticarConferencia separa as linhas e o resultado da multiplicação guiada', () => {
+  const linhaUnidade = campoFalso('99', {
+    dataset: { linha: 'resultadoUnidade', coluna: '1' },
+  });
+  const linhaDezena = campoFalso('99', {
+    dataset: { linha: 'resultadoDezena', coluna: '1' },
+  });
+  const linhaSoma = campoFalso('99', {
+    dataset: { linha: 'resultadoSoma', coluna: '0' },
+  });
+  const el = {
+    conta: criarConta({}, {
+      '.resultado-input-dificil[data-linha="resultadoUnidade"]': [linhaUnidade],
+      '.resultado-input-dificil[data-linha="resultadoDezena"]': [linhaDezena],
+      '.resultado-input-dificil[data-linha="resultadoSoma"]': [linhaSoma],
+    }),
+  };
+  const estado = {
+    questao: {
+      operacao: 'MULTIPLICACAO',
+      dificuldade: 'DIFICIL',
+      tipoNumero: 'INTEIROS',
+      numeroA: 986,
+      numeroB: 48,
+    },
+  };
+
+  const diagnostico = app.diagnosticarConferencia(estado, el);
+  const mensagem = diagnostico.mensagem;
+
+  assert.match(mensagem, /1ª linha parcial \(produto pela unidade\), na dezena/);
+  assert.match(mensagem, /2ª linha parcial \(produto pela dezena\), na dezena/);
+  assert.match(mensagem, /resultado final \(soma das parcelas\), na unidade/);
+  assert.equal(diagnostico.sugestaoTabuada, 8);
+});
+
+test('diagnosticarConferencia diferencia os vai um da multiplicação guiada', () => {
+  const carregar = (linha, coluna) => campoFalso('99', {
+    dataset: { linha, coluna },
+  });
+  const el = {
+    conta: criarConta({}, {
+      '.caixa-vai-um[data-linha][data-coluna]': [
+        carregar('carryUnidade', '1'),
+        carregar('carryDezena', '1'),
+        carregar('carrySoma', '1'),
+      ],
+    }),
+  };
+  const estado = {
+    questao: {
+      operacao: 'MULTIPLICACAO',
+      dificuldade: 'DIFICIL',
+      tipoNumero: 'INTEIROS',
+      numeroA: 986,
+      numeroB: 48,
+    },
+  };
+
+  const mensagem = app.diagnosticarConferencia(estado, el).mensagem;
+
+  assert.match(mensagem, /'vai um' da multiplicação pela unidade, na dezena/);
+  assert.match(mensagem, /'vai um' da multiplicação pela dezena, na dezena/);
+  assert.match(mensagem, /'vai um' da soma das parcelas, na dezena/);
 });
