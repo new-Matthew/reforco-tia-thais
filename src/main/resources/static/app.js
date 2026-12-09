@@ -240,6 +240,18 @@ const {
   verboOperacaoFracao,
 } = Fracao;
 
+const FeedbackConferencia = (typeof module !== 'undefined' && module.exports)
+  ? require('./feedback-conferencia.js')
+  : window.FeedbackConferencia;
+
+const {
+  CLASSE_DIVERGENTE: CLASSE_CAMPO_DIVERGENTE,
+  categoriaResultado: categoriaConferenciaResultado,
+  diagnosticar: diagnosticarCamposConferencia,
+  limparDestaque: limparDestaqueCampoConferencia,
+  rotuloResultado: rotuloConferenciaResultado,
+} = FeedbackConferencia;
+
 const Progressao = (typeof module !== 'undefined' && module.exports)
   ? require('./progressao.js')
   : window.Progressao;
@@ -516,6 +528,7 @@ function iniciarInterface() {
     placeholderTexto: document.getElementById('placeholder-texto'),
     conta: document.getElementById('conta'),
     dica: document.getElementById('dica'),
+    feedback: document.getElementById('feedback-conferencia'),
     jogador: document.getElementById('jogador'),
     pontos: document.getElementById('pontos'),
     sequencia: document.getElementById('sequencia'),
@@ -548,6 +561,8 @@ function iniciarInterface() {
     carregando: false,
     validando: false,
     questaoRespondida: false,
+    avaliacaoAplicada: false,
+    pontosRegistrados: 0,
     pedido: 0,
     multiplicacaoDificil: null,
     multiplicacaoDecimal: null,
@@ -625,7 +640,16 @@ function iniciarInterface() {
       estado.dicaProgressiva.reiniciar();
     }
   };
-  el.conta.addEventListener('input', reiniciarDica);
+  const limparDestaqueDoAlvo = (evento) => {
+    const alvo = evento.target?.closest?.('.' + CLASSE_CAMPO_DIVERGENTE)
+      ?? evento.target;
+    limparDestaqueConferencia(alvo, el);
+  };
+  el.conta.addEventListener('input', (evento) => {
+    reiniciarDica();
+    limparDestaqueDoAlvo(evento);
+  });
+  el.conta.addEventListener('click', limparDestaqueDoAlvo);
   el.conta.addEventListener('focusin', reiniciarDica);
 
   el.modalProxima.addEventListener('click', () => {
@@ -821,6 +845,9 @@ async function carregarQuestao(estado, el) {
   estado.dicaProgressiva?.parar();
   estado.carregando = true;
   estado.questaoRespondida = false;
+  estado.avaliacaoAplicada = false;
+  estado.pontosRegistrados = 0;
+  esconderFeedbackConferencia(el);
   const pedido = estado.pedido + 1;
   estado.pedido = pedido;
   atualizarControles(estado, el);
@@ -5975,12 +6002,592 @@ function lerCampoInteiro(el, seletor) {
   return Number.isInteger(numero) ? numero : null;
 }
 
+function digitoDoNumeroConferencia(numero, coluna) {
+  return Math.floor(Math.abs(Number(numero) || 0) / (10 ** coluna)) % 10;
+}
+
+function itensFeedbackSoma(estado, el) {
+  const questao = estado.questao;
+  const casas = ehOperacaoDecimal(questao) ? casasDecimaisMaximas(questao) : 0;
+  const total = Number(questao.numeroA) + Number(questao.numeroB);
+  const passos = calcularVaiUm(questao.numeroA, questao.numeroB);
+  const itens = [];
+
+  el.conta.querySelectorAll('.resultado-input[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'resultado:' + coluna,
+      categoria: categoriaConferenciaResultado(coluna, casas),
+      rotulo: rotuloConferenciaResultado(coluna, casas),
+      valor: campo.value,
+      esperado: digitoDoNumeroConferencia(total, coluna),
+      casas: 0,
+      seletor: '.resultado-input[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  el.conta.querySelectorAll('.caixa-vai-um[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'vaiUm:' + coluna,
+      categoria: 'vaiUm',
+      rotulo: "o 'vai um' da coluna " + (coluna + 1),
+      valor: campo.value,
+      esperado: passos[coluna - 1] ?? 0,
+      casas: 0,
+      seletor: '.caixa-vai-um[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  return itens;
+}
+
+function rotuloEmprestimoConferencia(coluna, casas) {
+  const base = rotuloConferenciaResultado(coluna, casas);
+  if (base.startsWith('a ')) {
+    return 'da ' + base.slice(2);
+  }
+  if (base.startsWith('o ')) {
+    return 'do ' + base.slice(2);
+  }
+  if (base.startsWith('as ')) {
+    return 'das ' + base.slice(3);
+  }
+  if (base.startsWith('os ')) {
+    return 'dos ' + base.slice(3);
+  }
+  return 'da coluna';
+}
+
+function itensFeedbackSubtracao(estado, el) {
+  const questao = estado.questao;
+  const casas = ehOperacaoDecimal(questao) ? casasDecimaisMaximas(questao) : 0;
+  const diferenca = Number(questao.numeroA) - Number(questao.numeroB);
+  const passos = calcularEmprestimos(questao.numeroA, questao.numeroB);
+  const emprestimos = estado.emprestimos instanceof Set
+    ? estado.emprestimos
+    : new Set();
+  const itens = [];
+
+  el.conta.querySelectorAll('.resultado-input[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'resultado:' + coluna,
+      categoria: categoriaConferenciaResultado(coluna, casas),
+      rotulo: rotuloConferenciaResultado(coluna, casas),
+      valor: campo.value,
+      esperado: digitoDoNumeroConferencia(diferenca, coluna),
+      casas: 0,
+      seletor: '.resultado-input[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  el.conta.querySelectorAll(
+    '.celula-digito[data-tipo="operandoA"][data-coluna]',
+  ).forEach((celula) => {
+    const coluna = Number(celula.dataset.coluna);
+    if (!Number.isInteger(coluna) || coluna < 1) {
+      return;
+    }
+    itens.push({
+      chave: 'emprestimo:' + coluna,
+      categoria: 'emprestimo',
+      rotulo: 'o empréstimo ' + rotuloEmprestimoConferencia(coluna, casas),
+      valor: emprestimos.has(coluna) ? '1' : '0',
+      esperado: passos[coluna - 1] === 1 ? '1' : '0',
+      casas: 0,
+      seletor: '.celula-digito[data-tipo="operandoA"][data-coluna="' + coluna + '"]',
+    });
+  });
+
+  return itens;
+}
+
+function itensFeedbackMultiplicacaoSimples(estado, el) {
+  const questao = estado.questao;
+  const produto = Number(questao.numeroA) * Number(questao.numeroB);
+  const fator = Math.abs(Math.trunc(Number(questao.numeroB) || 0));
+  const itens = [];
+
+  el.conta.querySelectorAll('.resultado-input[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'resultado:' + coluna,
+      categoria: 'resultado',
+      rotulo: 'o resultado',
+      valor: campo.value,
+      esperado: digitoDoNumeroConferencia(produto, coluna),
+      casas: 0,
+      sugestaoTabuada: fator > 0 ? fator : null,
+      seletor: '.resultado-input[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  el.conta.querySelectorAll('.caixa-vai-um[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'vaiUm:' + coluna,
+      categoria: 'vaiUm',
+      rotulo: "o 'vai um' da multiplicação",
+      valor: campo.value,
+      esperado: calcularVaiUmMultiplicacao(questao.numeroA, questao.numeroB),
+      casas: 0,
+      sugestaoTabuada: fator > 0 ? fator : null,
+      seletor: '.caixa-vai-um[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  return itens;
+}
+
+function itensFeedbackMultiplicacaoGuiada(estado, el) {
+  const questao = estado.questao;
+  const decimal = ehMultiplicacaoDecimal(questao);
+  const modelo = decimal
+    ? montarModeloMultiplicacaoDecimal(
+      questao.numeroA,
+      questao.numeroB,
+      questao.casasDecimaisA,
+      questao.casasDecimaisB,
+    )
+    : montarModeloMultiplicacaoDificil(questao.numeroA, questao.numeroB);
+  const fator = Math.abs(Math.trunc(Number(questao.numeroB) || 0)) % 10;
+  const itens = [];
+  const linhas = [
+    {
+      nome: LINHAS_MULTIPLICACAO_DIFICIL.resultadoUnidade,
+      digitos: modelo.digitosUnidade,
+      categoria: 'linhaParcial',
+      rotulo: 'a linha do produto pelas unidades',
+    },
+    {
+      nome: LINHAS_MULTIPLICACAO_DIFICIL.resultadoDezena,
+      digitos: modelo.digitosDezena,
+      categoria: 'linhaParcial',
+      rotulo: 'a linha do produto pelas dezenas',
+    },
+    {
+      nome: LINHAS_MULTIPLICACAO_DIFICIL.resultadoSoma,
+      digitos: modelo.digitosSoma,
+      categoria: 'resultado',
+      rotulo: 'a soma final',
+    },
+  ];
+
+  linhas.forEach((linha) => {
+    el.conta.querySelectorAll(
+      '.resultado-input-dificil[data-linha="' + linha.nome + '"]',
+    ).forEach((campo) => {
+      const coluna = Number(campo.dataset.coluna);
+      itens.push({
+        chave: linha.nome + ':' + coluna,
+        categoria: linha.categoria,
+        rotulo: linha.rotulo,
+        valor: campo.value,
+        esperado: linha.digitos[coluna] ?? 0,
+        casas: 0,
+        sugestaoTabuada: fator > 0 ? fator : null,
+        seletor: '.resultado-input-dificil[data-linha="' + linha.nome
+          + '"][data-coluna="' + coluna + '"]',
+      });
+    });
+  });
+
+  const carries = {
+    carryUnidade: modelo.carriesUnidade,
+    carryDezena: modelo.carriesDezena,
+    carrySoma: modelo.carriesSoma,
+  };
+  el.conta.querySelectorAll('.caixa-vai-um[data-linha][data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    const nomeLinha = campo.dataset.linha;
+    itens.push({
+      chave: 'vaiUm:' + nomeLinha + ':' + coluna,
+      categoria: 'vaiUm',
+      rotulo: "o 'vai um' da multiplicação",
+      valor: campo.value,
+      esperado: (carries[nomeLinha] ?? {})[coluna] ?? 0,
+      casas: 0,
+      sugestaoTabuada: fator > 0 ? fator : null,
+      seletor: '.caixa-vai-um[data-linha="' + nomeLinha
+        + '"][data-coluna="' + coluna + '"]',
+    });
+  });
+
+  if (decimal && el.conta.querySelector('.controle-virgula-multiplicacao')) {
+    itens.push({
+      chave: 'virgula',
+      categoria: 'virgula',
+      rotulo: 'a vírgula',
+      valor: estado.casasDecimaisResultado,
+      esperado: casasDecimaisMultiplicacao(questao),
+      casas: 0,
+      seletor: '.controle-virgula-multiplicacao',
+    });
+  }
+
+  return itens;
+}
+
+function itensFeedbackDivisao(estado, el) {
+  const questao = estado.questao;
+  const itens = [];
+  const adicionar = (seletor, chave, categoria, rotulo, esperado) => {
+    const campo = el.conta.querySelector(seletor);
+    if (!campo || campo.disabled) {
+      return;
+    }
+    itens.push({
+      chave,
+      categoria,
+      rotulo,
+      valor: campo.value,
+      esperado,
+      casas: 0,
+      seletor,
+    });
+  };
+
+  if (ehDivisaoDificil(questao)) {
+    const modelo = estado.divisaoDificil ?? montarModeloDivisaoDificil(questao);
+    (modelo.etapas ?? []).forEach((etapa) => {
+      const numeroEtapa = etapa.indice;
+      adicionar(
+        seletorQuocienteDivisaoDificil(numeroEtapa),
+        'quociente:' + numeroEtapa,
+        'quociente',
+        'o quociente da etapa ' + numeroEtapa,
+        etapa.quociente,
+      );
+      adicionar(
+        seletorProdutoDivisaoDificil(numeroEtapa),
+        'subtracao:' + numeroEtapa,
+        'subtracao',
+        'a subtração da etapa ' + numeroEtapa,
+        etapa.subtracao,
+      );
+      adicionar(
+        seletorRestoDivisaoDificil(numeroEtapa),
+        'resto:' + numeroEtapa,
+        'resto',
+        'o resto da etapa ' + numeroEtapa,
+        etapa.resto,
+      );
+    });
+    return itens;
+  }
+
+  if (ehDivisaoMedia(questao)) {
+    const modelo = montarModeloDivisaoLonga(questao.numeroA, questao.numeroB);
+    const primeira = (modelo.etapas ?? [])[0] ?? null;
+    const ultima = (modelo.etapas ?? [])[modelo.etapas.length - 1] ?? null;
+    if (primeira) {
+      adicionar(
+        SELETORES_CAMPOS_DIVISAO.quocienteParcial,
+        'quociente:1',
+        'quociente',
+        'o quociente da primeira etapa',
+        primeira.quociente,
+      );
+      adicionar(
+        SELETORES_CAMPOS_DIVISAO.subtracaoParcial,
+        'subtracao:1',
+        'subtracao',
+        'a subtração da primeira etapa',
+        primeira.subtracao,
+      );
+      adicionar(
+        SELETORES_CAMPOS_DIVISAO.restoParcial,
+        'resto:1',
+        'resto',
+        'o resto da primeira etapa',
+        primeira.resto,
+      );
+    }
+    if (ultima && ultima !== primeira) {
+      adicionar(
+        SELETORES_CAMPOS_DIVISAO.quocienteFinal,
+        'quociente:final',
+        'quociente',
+        'o quociente final',
+        ultima.quociente,
+      );
+      adicionar(
+        SELETORES_CAMPOS_DIVISAO.subtracaoFinal,
+        'subtracao:final',
+        'subtracao',
+        'a subtração final',
+        ultima.subtracao,
+      );
+      adicionar(
+        SELETORES_CAMPOS_DIVISAO.restoFinal,
+        'resto:final',
+        'resto',
+        'o resto final',
+        ultima.resto,
+      );
+    }
+    return itens;
+  }
+
+  const quociente = Math.floor(Number(questao.numeroA) / Number(questao.numeroB));
+  const subtracao = Number(questao.numeroB) * quociente;
+  adicionar(
+    SELETORES_CAMPOS_DIVISAO.quociente,
+    'quociente',
+    'quociente',
+    'o quociente',
+    quociente,
+  );
+  adicionar(
+    SELETORES_CAMPOS_DIVISAO.subtracao,
+    'subtracao',
+    'subtracao',
+    'a subtração',
+    subtracao,
+  );
+  adicionar(
+    SELETORES_CAMPOS_DIVISAO.resto,
+    'resto',
+    'resto',
+    'o resto',
+    Number(questao.numeroA) - subtracao,
+  );
+  return itens;
+}
+
+function itensFeedbackFracao(estado, el) {
+  const questao = estado.questao;
+  const itens = [];
+  const adicionar = (seletor, chave, categoria, rotulo, esperado) => {
+    const campo = el.conta.querySelector(seletor);
+    if (!campo) {
+      return;
+    }
+    itens.push({
+      chave,
+      categoria,
+      rotulo,
+      valor: campo.value,
+      esperado,
+      casas: 0,
+      seletor,
+    });
+  };
+
+  if (!ehFracaoGuiada(questao)) {
+    const subtracao = ehSubtracaoFracao(questao);
+    const numerador = subtracao
+      ? Number(questao.numeroA) - Number(questao.numeroB)
+      : Number(questao.numeroA) + Number(questao.numeroB);
+    adicionar(
+      '.fracao-campo-numerador',
+      'numerador',
+      'numerador',
+      'o numerador',
+      numerador,
+    );
+    adicionar(
+      '.fracao-campo-denominador',
+      'denominador',
+      'denominador',
+      'o denominador',
+      Number(questao.denominador),
+    );
+    return itens;
+  }
+
+  adicionar(
+    '.fracao-campo-comum',
+    'comum',
+    'mmc',
+    'o denominador comum',
+    denominadorComumFracoes(questao),
+  );
+
+  const equivalentes = fracoesEquivalentes(questao);
+  if (!equivalentes) {
+    return itens;
+  }
+
+  const fracoes = ['A', 'B'];
+  if (questao.numeroC !== undefined && questao.numeroC !== null) {
+    fracoes.push('C');
+  }
+  fracoes.forEach((fracao) => {
+    const fator = equivalentes['fator' + fracao];
+    const numerador = equivalentes['numeradorEquivalente' + fracao];
+    if (fator === undefined) {
+      return;
+    }
+    adicionar(
+      seletorCampoConversaoFracaoMedia(fracao, 'fator'),
+      'fator:' + fracao,
+      'fator',
+      'o fator da fração ' + fracao,
+      fator,
+    );
+    adicionar(
+      seletorCampoConversaoFracaoMedia(fracao, 'numerador'),
+      'conversao:' + fracao,
+      'numerador',
+      'o numerador convertido da fração ' + fracao,
+      numerador,
+    );
+  });
+
+  if (ehFracaoDificil(questao)) {
+    const simplificacao = simplificacaoFracao(questao);
+    if (simplificacao && simplificacao.precisaSimplificar) {
+      adicionar(
+        '.fracao-soma-numerador',
+        'soma-numeradores',
+        'numerador',
+        'a soma dos numeradores',
+        simplificacao.numeradorSoma,
+      );
+      adicionar(
+        '.fracao-mdc-divisor',
+        'mdc',
+        'denominador',
+        'o MDC da simplificação',
+        simplificacao.mdc,
+      );
+      adicionar(
+        '.fracao-campo-numerador',
+        'numerador',
+        'numerador',
+        'o numerador simplificado',
+        simplificacao.numerador,
+      );
+      adicionar(
+        '.fracao-campo-denominador',
+        'denominador',
+        'denominador',
+        'o denominador simplificado',
+        simplificacao.denominador,
+      );
+      return itens;
+    }
+  }
+
+  adicionar(
+    '.fracao-campo-numerador',
+    'numerador',
+    'numerador',
+    'o numerador',
+    equivalentes.numeradorSoma,
+  );
+  adicionar(
+    '.fracao-campo-denominador',
+    'denominador',
+    'denominador',
+    'o denominador',
+    equivalentes.denominadorComum,
+  );
+  return itens;
+}
+
+function diagnosticarConferencia(estado, el) {
+  const questao = estado && estado.questao;
+  if (!questao || !el || !el.conta) {
+    return diagnosticarCamposConferencia([], {});
+  }
+
+  let itens = [];
+  if (ehFracao(questao)) {
+    itens = itensFeedbackFracao(estado, el);
+  } else if (questao.operacao === 'DIVISAO') {
+    itens = itensFeedbackDivisao(estado, el);
+  } else if (questao.operacao === 'MULTIPLICACAO') {
+    itens = ehMultiplicacaoGuiada(questao)
+      ? itensFeedbackMultiplicacaoGuiada(estado, el)
+      : itensFeedbackMultiplicacaoSimples(estado, el);
+  } else if (questao.operacao === 'SOMA') {
+    itens = itensFeedbackSoma(estado, el);
+  } else if (questao.operacao === 'SUBTRACAO') {
+    itens = itensFeedbackSubtracao(estado, el);
+  }
+
+  return diagnosticarCamposConferencia(itens, {
+    operacao: questao.operacao,
+    tipoNumero: questao.tipoNumero,
+    dificuldade: questao.dificuldade,
+  });
+}
+
+function limparCamposFeedback(el) {
+  if (!el || !el.conta || typeof el.conta.querySelectorAll !== 'function') {
+    return;
+  }
+  el.conta.querySelectorAll('.' + CLASSE_CAMPO_DIVERGENTE)
+    .forEach((campo) => limparDestaqueCampoConferencia(campo));
+}
+
+function destacarCamposFeedback(el, diagnostico) {
+  if (!el || !el.conta) {
+    return;
+  }
+  limparCamposFeedback(el);
+  (diagnostico?.divergentes ?? []).forEach((item) => {
+    if (!item.seletor || typeof el.conta.querySelector !== 'function') {
+      return;
+    }
+    const campo = el.conta.querySelector(item.seletor);
+    if (campo && campo.classList) {
+      campo.classList.add(CLASSE_CAMPO_DIVERGENTE);
+    }
+  });
+}
+
+function esconderFeedbackConferencia(el) {
+  if (!el || !el.feedback) {
+    return;
+  }
+  el.feedback.textContent = '';
+  el.feedback.hidden = true;
+}
+
+function exibirFeedbackConferencia(el, diagnostico) {
+  if (!el || !el.feedback) {
+    return;
+  }
+  const mensagem = diagnostico?.mensagem;
+  if (mensagem && (diagnostico?.divergentes?.length ?? 0) > 0) {
+    el.feedback.textContent = mensagem;
+    el.feedback.hidden = false;
+    return;
+  }
+  esconderFeedbackConferencia(el);
+}
+
+function aplicarDiagnosticoFeedback(el, diagnostico) {
+  destacarCamposFeedback(el, diagnostico);
+  exibirFeedbackConferencia(el, diagnostico);
+}
+
+function limparDestaqueConferencia(campo, el) {
+  const removeu = limparDestaqueCampoConferencia(campo);
+  if (!removeu || !el || !el.feedback) {
+    return removeu;
+  }
+  const restantes = el.conta && typeof el.conta.querySelector === 'function'
+    ? el.conta.querySelector('.' + CLASSE_CAMPO_DIVERGENTE)
+    : null;
+  if (!restantes) {
+    esconderFeedbackConferencia(el);
+  }
+  return removeu;
+}
+
 async function validarResposta(estado, el) {
   if (!podeValidarResposta(estado)) {
     return;
   }
 
   const questao = estado.questao;
+  const diagnostico = diagnosticarConferencia(estado, el);
+  aplicarDiagnosticoFeedback(el, diagnostico);
   let requisicao;
 
   if (ehFracao(questao)) {
@@ -6301,17 +6908,42 @@ async function validarResposta(estado, el) {
     }
 
     const dados = await resposta.json();
-    estado.questaoRespondida = true;
-    if (ehFracao(questao) && dados.correto) {
+    const correto = Boolean(dados.correto);
+    if (ehFracao(questao) && correto) {
       estado.dicaProgressiva?.parar();
       await animarFracaoCorreta(questao, el);
     }
-    const resolucao = atualizarPlacar(estado, el, dados);
-    abrirFeedback(el, dados, resolucao, estado.jogador);
-    if (dados.correto) {
+
+    let resolucao = null;
+    if (correto) {
+      if (estado.avaliacaoAplicada) {
+        estado.pontos = Math.max(
+          0,
+          estado.pontos - (Number(estado.pontosRegistrados) || 0),
+        );
+      }
+      resolucao = atualizarPlacar(estado, el, dados);
+      estado.pontosRegistrados = Number(dados.pontosGanhos) || 0;
+      estado.avaliacaoAplicada = true;
+      estado.questaoRespondida = true;
       estado.dicaProgressiva?.parar();
+      limparCamposFeedback(el);
+      esconderFeedbackConferencia(el);
+      abrirFeedback(el, dados, resolucao, estado.jogador);
     } else {
+      estado.questaoRespondida = false;
+      if (!estado.avaliacaoAplicada) {
+        atualizarPlacar(estado, el, dados);
+        estado.pontosRegistrados = Number(dados.pontosGanhos) || 0;
+        estado.avaliacaoAplicada = true;
+      }
       estado.dicaProgressiva?.acionarErro();
+      if ((diagnostico?.divergentes?.length ?? 0) > 0) {
+        exibirFeedbackConferencia(el, diagnostico);
+      } else if (el.feedback) {
+        el.feedback.textContent = 'Ainda não está certo. Confira os campos e tente de novo.';
+        el.feedback.hidden = false;
+      }
     }
   } catch (erro) {
     console.error(erro);
@@ -6573,6 +7205,7 @@ if (typeof module !== 'undefined' && module.exports) {
     ...AdicaoSubtracao,
     ...Fracao,
     ...Progressao,
+    ...FeedbackConferencia,
     TEMAS_POR_OPERACAO,
     TEMA_OPERACAO_PADRAO,
     temaDaOperacao,
@@ -6788,6 +7421,9 @@ if (typeof module !== 'undefined' && module.exports) {
     atualizarControles,
     podeIniciarQuestao,
     podeValidarResposta,
+    diagnosticarConferencia,
+    aplicarDiagnosticoFeedback,
+    limparDestaqueConferencia,
     normalizarNomeJogador,
     nomeJogadorValido,
     lerNomeJogador,

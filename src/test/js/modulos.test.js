@@ -40,6 +40,11 @@ const MODULOS = [
     global: 'Progressao',
     amostra: ['niveisDificuldade', 'resolverProgresso', 'seletoresDicaAtual'],
   },
+  {
+    arquivo: 'feedback-conferencia.js',
+    global: 'FeedbackConferencia',
+    amostra: ['diagnosticar', 'montarMensagem', 'valoresIguais', 'limparDestaque'],
+  },
 ];
 
 function scriptsDe(html) {
@@ -114,6 +119,7 @@ test('docs mantém cópias idênticas dos arquivos estáticos', () => {
     'lousa-foco.js',
     'dica-progressiva.js',
     'miniplayer.js',
+    'feedback-conferencia.js',
     'index.html',
     'style.css',
   ];

@@ -4276,3 +4276,34 @@ body[data-tema="laranja"] .apoio-mais {
     max-height: 72vh;
   }
 }
+
+/* ------------------- Conferência com diagnóstico pedagógico ---------------- */
+
+.feedback-conferencia {
+  max-width: 46rem;
+  margin: 0.7rem auto 0;
+  padding: 0.65rem 1rem;
+  border-radius: 14px;
+  border: 2px solid #f4b9a3;
+  background: #fff4ee;
+  color: #7a3324;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.feedback-conferencia[hidden] {
+  display: none;
+}
+
+.campo-divergente {
+  border-color: #ef8a6a !important;
+  outline: 3px solid #ef8a6a !important;
+  outline-offset: 2px !important;
+  background-color: #fff0e8 !important;
+  box-shadow: 0 0 0 4px rgba(239, 138, 106, 0.2) !important;
+  color: #7a2f1f !important;
+  animation: none !important;
+}
