@@ -2,8 +2,9 @@
 
 (function (raiz) {
   const ID_YOUTUBE = /^[A-Za-z0-9_-]{11}$/;
-  const ID_LISTA = /^[A-Za-z0-9_-]{2,}$/;
+  const ID_LISTA = /^(?:PL|UU|LL|RD|OLAK5uy_|FL|ML|WL|TL|UL)[A-Za-z0-9_-]{2,200}$/;
   const LIMITE_ENTRADA = 2048;
+  const CAMINHOS_VIDEO = new Set(['shorts', 'embed', 'live', 'v']);
   const PLAYER_VARS_BASE = Object.freeze({
     autoplay: 1,
     controls: 0,
@@ -42,7 +43,25 @@
   }
 
   function hostYoutube(url) {
-    return url.hostname.replace(/^www\./i, '').toLowerCase();
+    return url.hostname
+      .replace(/^www\./i, '')
+      .replace(/\.$/, '')
+      .toLowerCase();
+  }
+
+  function criarUrl(texto) {
+    try {
+      return new URL(texto);
+    } catch (erro) {
+      const comProtocolo = texto.startsWith('//')
+        ? 'https:' + texto
+        : 'https://' + texto;
+      try {
+        return new URL(comProtocolo);
+      } catch (erroSemProtocolo) {
+        return null;
+      }
+    }
   }
 
   function lerUrlYoutube(entrada) {
@@ -50,17 +69,21 @@
     if (!texto) {
       return null;
     }
-    let url;
-    try {
-      url = new URL(texto);
-    } catch (erro) {
-      try {
-        url = new URL('https://' + texto);
-      } catch (erroSemProtocolo) {
-        return null;
-      }
+    const url = criarUrl(texto);
+    if (!url) {
+      return null;
+    }
+    if (url.protocol !== 'https:') {
+      return null;
+    }
+    if (url.username || url.password || url.port) {
+      return null;
     }
     return HOSTS_YOUTUBE.has(hostYoutube(url)) ? url : null;
+  }
+
+  function segmentosCaminho(url) {
+    return url.pathname.split('/').filter(Boolean);
   }
 
   function extrairVideoId(entrada) {
@@ -77,27 +100,48 @@
       return null;
     }
 
+    const partes = segmentosCaminho(url);
     let id = '';
     if (hostYoutube(url) === 'youtu.be') {
-      id = url.pathname.split('/').filter(Boolean)[0] ?? '';
-    } else if (url.pathname === '/watch') {
+      id = partes.length === 1 ? partes[0] : '';
+    } else if (partes.length === 1 && partes[0] === 'watch') {
       id = url.searchParams.get('v') ?? '';
-    } else {
-      const partes = url.pathname.split('/').filter(Boolean);
-      if (['shorts', 'embed', 'live', 'v'].includes(partes[0])) {
-        id = partes[1] ?? '';
-      }
+    } else if (partes.length === 2 && CAMINHOS_VIDEO.has(partes[0])) {
+      id = partes[1];
     }
     return ID_YOUTUBE.test(id) ? id : null;
   }
 
   function extrairPlaylistId(entrada) {
-    const url = lerUrlYoutube(entrada);
+    const texto = normalizarEntrada(entrada);
+    if (!texto) {
+      return null;
+    }
+    if (ID_LISTA.test(texto)) {
+      return texto;
+    }
+
+    const url = lerUrlYoutube(texto);
     if (!url) {
       return null;
     }
     const lista = url.searchParams.get('list') ?? '';
-    return ID_LISTA.test(lista) ? lista : null;
+    if (!ID_LISTA.test(lista)) {
+      return null;
+    }
+
+    const host = hostYoutube(url);
+    const partes = segmentosCaminho(url);
+    if (host === 'youtu.be') {
+      return partes.length === 1 && ID_YOUTUBE.test(partes[0]) ? lista : null;
+    }
+    if (partes.length === 1 && (partes[0] === 'watch' || partes[0] === 'playlist')) {
+      return lista;
+    }
+    if (partes.length === 2 && CAMINHOS_VIDEO.has(partes[0])) {
+      return lista;
+    }
+    return null;
   }
 
   function resolverEntradaTocar(entrada) {

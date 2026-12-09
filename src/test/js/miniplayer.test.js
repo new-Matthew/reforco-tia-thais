@@ -236,6 +236,46 @@ test('extrairVideoId rejeita entradas que não são vídeos válidos do YouTube'
   assert.equal(extrairVideoId('https://example.com/watch?v=dQw4w9WgXcQ'), null);
   assert.equal(extrairVideoId('https://www.youtube.com/watch?v=curto'), null);
   assert.equal(extrairVideoId('https://www.youtube.com/canal/dQw4w9WgXcQ'), null);
+  assert.equal(extrairVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ/extra'), null);
+  assert.equal(extrairVideoId('https://youtu.be/dQw4w9WgXcQ/extra'), null);
+});
+
+test('a validação rejeita esquemas, hosts, credenciais e portas maliciosas', () => {
+  const invalidos = [
+    'javascript:alert(1)',
+    'javascript://youtube.com/watch?v=dQw4w9WgXcQ',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'file:///etc/passwd',
+    'http://youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://example.com/watch?v=dQw4w9WgXcQ',
+    'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ',
+    'https://evil.example/youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://user:pass@youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://youtube.com:444/watch?v=dQw4w9WgXcQ',
+    'https://youtube.com/watch?v=<img src=x onerror=alert(1)>',
+    'https://youtube.com/channel/UC123?list=PL1234567890',
+    'https://youtu.be/playlist?list=PL1234567890',
+  ];
+  for (const entrada of invalidos) {
+    assert.equal(extrairVideoId(entrada), null, entrada);
+    assert.equal(extrairPlaylistId(entrada), null, entrada);
+    assert.equal(resolverEntradaTocar(entrada), null, entrada);
+  }
+});
+
+test('a validação aceita IDs puros de vídeo e de playlist', () => {
+  assert.equal(extrairVideoId('dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(extrairPlaylistId('PL1234567890'), 'PL1234567890');
+  assert.equal(extrairPlaylistId('RDdQw4w9WgXcQ'), 'RDdQw4w9WgXcQ');
+  assert.deepEqual(
+    resolverEntradaTocar('dQw4w9WgXcQ'),
+    { tipo: 'video', videoId: 'dQw4w9WgXcQ' },
+  );
+  assert.deepEqual(
+    resolverEntradaTocar('PL1234567890'),
+    { tipo: 'playlist', playlistId: 'PL1234567890' },
+  );
 });
 
 test('extrairPlaylistId reconhece listas em links de vídeo e de playlist', () => {
@@ -251,9 +291,17 @@ test('extrairPlaylistId reconhece listas em links de vídeo e de playlist', () =
     extrairPlaylistId('https://youtu.be/dQw4w9WgXcQ?list=RDdQw4w9WgXcQ'),
     'RDdQw4w9WgXcQ',
   );
+  assert.equal(
+    extrairPlaylistId('https://www.youtube.com/embed/videoseries?list=PL1234567890'),
+    'PL1234567890',
+  );
   assert.equal(extrairPlaylistId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), null);
   assert.equal(extrairPlaylistId('https://example.com/playlist?list=PL1234567890'), null);
   assert.equal(extrairPlaylistId('https://www.youtube.com/playlist?list='), null);
+  assert.equal(
+    extrairPlaylistId('https://www.youtube.com/channel/UC123?list=PL1234567890'),
+    null,
+  );
 });
 
 test('resolverEntradaTocar aceita vídeo, playlist e vídeo dentro de playlist', () => {
@@ -504,6 +552,11 @@ test('link inválido e falha da API mostram orientação sem criar player', () =
   const { el, doc } = contexto;
 
   el['miniplayer-link'].value = 'https://example.com/video';
+  el['miniplayer-link-form'].disparar('submit');
+  assert.match(el['miniplayer-status'].textContent, /inválido/);
+  assert.equal(doc.head.filhos.length, 0);
+
+  el['miniplayer-link'].value = 'javascript:alert(1)';
   el['miniplayer-link-form'].disparar('submit');
   assert.match(el['miniplayer-status'].textContent, /inválido/);
   assert.equal(doc.head.filhos.length, 0);
