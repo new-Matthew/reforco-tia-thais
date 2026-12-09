@@ -591,14 +591,24 @@ class JogoControllerTest {
     }
 
     @Test
-    @DisplayName("Libera CORS para o frontend")
-    void liberaCorsParaFrontend() throws Exception {
+    @DisplayName("Libera CORS apenas para o frontend oficial")
+    void liberaCorsParaFrontendOficial() throws Exception {
         mockMvc.perform(options("/api/jogo/proxima-questao")
-                        .header(HttpHeaders.ORIGIN, "https://exemplo.github.io")
+                        .header(HttpHeaders.ORIGIN, "https://new-matthew.github.io")
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(
                         HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
-                        "*"));
+                        "https://new-matthew.github.io"));
+    }
+
+    @Test
+    @DisplayName("Bloqueia CORS para origens não autorizadas")
+    void bloqueiaCorsParaOrigemNaoAutorizada() throws Exception {
+        mockMvc.perform(options("/api/jogo/proxima-questao")
+                        .header(HttpHeaders.ORIGIN, "https://exemplo.github.io")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 }

@@ -9,7 +9,6 @@ import com.example.jogo.enums.TipoNumero;
 import com.example.jogo.service.JogoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +22,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/jogo")
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 public class JogoController {
 
