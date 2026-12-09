@@ -1803,6 +1803,8 @@ h1 {
 
 .acoes {
   display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   justify-content: center;
   margin: 26px 0 14px;
 }
@@ -1817,6 +1819,10 @@ h1 {
 
 .btn-validar:hover {
   filter: brightness(1.04);
+}
+
+.btn-dica {
+  padding: 17px 24px;
 }
 
 .dica {

@@ -522,6 +522,7 @@ function iniciarInterface() {
     progressoLegenda: document.getElementById('progresso-legenda'),
     btnNovaQuestao: document.getElementById('btn-nova-questao'),
     btnValidar: document.getElementById('btn-validar'),
+    btnDica: document.getElementById('btn-dica'),
     btnRecarregar: document.getElementById('btn-recarregar'),
     placeholder: document.getElementById('placeholder'),
     placeholderIcone: document.getElementById('placeholder-icone'),
@@ -634,6 +635,9 @@ function iniciarInterface() {
   el.btnNovaQuestao.addEventListener('click', () => carregarQuestao(estado, el));
   el.btnRecarregar.addEventListener('click', () => carregarQuestao(estado, el));
   el.btnValidar.addEventListener('click', () => validarResposta(estado, el));
+  if (el.btnDica) {
+    el.btnDica.addEventListener('click', () => mostrarDicaGeral(estado, el));
+  }
 
   const reiniciarDica = () => {
     if (estado.questao) {
@@ -5970,6 +5974,22 @@ function atualizarDica(estado, el) {
   } else {
     el.dica.textContent = 'Dica: se o número de cima for menor, toque no número da esquerda para pedir emprestado. Ele diminui 1 e o vizinho ganha 10.';
   }
+  el.dica.hidden = false;
+}
+
+function esconderDicaGeral(el) {
+  if (!el || !el.dica) {
+    return;
+  }
+  el.dica.hidden = true;
+}
+
+function mostrarDicaGeral(estado, el) {
+  if (!el || !el.dica) {
+    return;
+  }
+  el.dica.hidden = false;
+  atualizarDica(estado, el);
 }
 
 function lerVaiUm(el) {
@@ -6006,44 +6026,25 @@ function digitoDoNumeroConferencia(numero, coluna) {
   return Math.floor(Math.abs(Number(numero) || 0) / (10 ** coluna)) % 10;
 }
 
-function itensFeedbackSoma(estado, el) {
-  const questao = estado.questao;
-  const casas = ehOperacaoDecimal(questao) ? casasDecimaisMaximas(questao) : 0;
-  const total = Number(questao.numeroA) + Number(questao.numeroB);
-  const passos = calcularVaiUm(questao.numeroA, questao.numeroB);
-  const itens = [];
-
-  el.conta.querySelectorAll('.resultado-input[data-coluna]').forEach((campo) => {
-    const coluna = Number(campo.dataset.coluna);
-    itens.push({
-      chave: 'resultado:' + coluna,
-      categoria: categoriaConferenciaResultado(coluna, casas),
-      rotulo: rotuloConferenciaResultado(coluna, casas),
-      valor: campo.value,
-      esperado: digitoDoNumeroConferencia(total, coluna),
-      casas: 0,
-      seletor: '.resultado-input[data-coluna="' + coluna + '"]',
-    });
-  });
-
-  el.conta.querySelectorAll('.caixa-vai-um[data-coluna]').forEach((campo) => {
-    const coluna = Number(campo.dataset.coluna);
-    itens.push({
-      chave: 'vaiUm:' + coluna,
-      categoria: 'vaiUm',
-      rotulo: "o 'vai um' da coluna " + (coluna + 1),
-      valor: campo.value,
-      esperado: passos[coluna - 1] ?? 0,
-      casas: 0,
-      seletor: '.caixa-vai-um[data-coluna="' + coluna + '"]',
-    });
-  });
-
-  return itens;
+function emCasaConferencia(indice, casas) {
+  const base = rotuloConferenciaResultado(indice, casas);
+  if (base.startsWith('a ')) {
+    return 'na ' + base.slice(2);
+  }
+  if (base.startsWith('o ')) {
+    return 'no ' + base.slice(2);
+  }
+  if (base.startsWith('as ')) {
+    return 'nas ' + base.slice(3);
+  }
+  if (base.startsWith('os ')) {
+    return 'nos ' + base.slice(3);
+  }
+  return 'na casa';
 }
 
-function rotuloEmprestimoConferencia(coluna, casas) {
-  const base = rotuloConferenciaResultado(coluna, casas);
+function deCasaConferencia(indice, casas) {
+  const base = rotuloConferenciaResultado(indice, casas);
   if (base.startsWith('a ')) {
     return 'da ' + base.slice(2);
   }
@@ -6057,6 +6058,60 @@ function rotuloEmprestimoConferencia(coluna, casas) {
     return 'dos ' + base.slice(3);
   }
   return 'da coluna';
+}
+
+function paraCasaConferencia(indice, casas) {
+  const base = rotuloConferenciaResultado(indice, casas);
+  if (base.startsWith('a ')) {
+    return 'para a ' + base.slice(2);
+  }
+  if (base.startsWith('o ')) {
+    return 'para o ' + base.slice(2);
+  }
+  if (base.startsWith('as ')) {
+    return 'para as ' + base.slice(3);
+  }
+  if (base.startsWith('os ')) {
+    return 'para os ' + base.slice(3);
+  }
+  return 'para a coluna';
+}
+
+function itensFeedbackSoma(estado, el) {
+  const questao = estado.questao;
+  const casas = ehOperacaoDecimal(questao) ? casasDecimaisMaximas(questao) : 0;
+  const total = Number(questao.numeroA) + Number(questao.numeroB);
+  const passos = calcularVaiUm(questao.numeroA, questao.numeroB);
+  const itens = [];
+
+  el.conta.querySelectorAll('.resultado-input[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'resultado:' + coluna,
+      categoria: categoriaConferenciaResultado(coluna, casas),
+      rotulo: 'o resultado final ' + emCasaConferencia(coluna, casas),
+      valor: campo.value,
+      esperado: digitoDoNumeroConferencia(total, coluna),
+      casas: 0,
+      seletor: '.resultado-input[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  el.conta.querySelectorAll('.caixa-vai-um[data-coluna]').forEach((campo) => {
+    const coluna = Number(campo.dataset.coluna);
+    itens.push({
+      chave: 'vaiUm:' + coluna,
+      categoria: 'vaiUm',
+      rotulo: "o 'vai um' " + deCasaConferencia(coluna - 1, casas)
+        + ' ' + paraCasaConferencia(coluna, casas),
+      valor: campo.value,
+      esperado: passos[coluna - 1] ?? 0,
+      casas: 0,
+      seletor: '.caixa-vai-um[data-coluna="' + coluna + '"]',
+    });
+  });
+
+  return itens;
 }
 
 function itensFeedbackSubtracao(estado, el) {
@@ -6074,7 +6129,7 @@ function itensFeedbackSubtracao(estado, el) {
     itens.push({
       chave: 'resultado:' + coluna,
       categoria: categoriaConferenciaResultado(coluna, casas),
-      rotulo: rotuloConferenciaResultado(coluna, casas),
+      rotulo: 'o resultado final ' + emCasaConferencia(coluna, casas),
       valor: campo.value,
       esperado: digitoDoNumeroConferencia(diferenca, coluna),
       casas: 0,
@@ -6092,7 +6147,7 @@ function itensFeedbackSubtracao(estado, el) {
     itens.push({
       chave: 'emprestimo:' + coluna,
       categoria: 'emprestimo',
-      rotulo: 'o empréstimo ' + rotuloEmprestimoConferencia(coluna, casas),
+      rotulo: 'o empréstimo ' + deCasaConferencia(coluna, casas),
       valor: emprestimos.has(coluna) ? '1' : '0',
       esperado: passos[coluna - 1] === 1 ? '1' : '0',
       casas: 0,
@@ -6114,7 +6169,7 @@ function itensFeedbackMultiplicacaoSimples(estado, el) {
     itens.push({
       chave: 'resultado:' + coluna,
       categoria: 'resultado',
-      rotulo: 'o resultado',
+      rotulo: 'o resultado final ' + emCasaConferencia(coluna, 0),
       valor: campo.value,
       esperado: digitoDoNumeroConferencia(produto, coluna),
       casas: 0,
@@ -6128,7 +6183,8 @@ function itensFeedbackMultiplicacaoSimples(estado, el) {
     itens.push({
       chave: 'vaiUm:' + coluna,
       categoria: 'vaiUm',
-      rotulo: "o 'vai um' da multiplicação",
+      rotulo: "o 'vai um' da multiplicação pela unidade, "
+        + emCasaConferencia(coluna, 0),
       valor: campo.value,
       esperado: calcularVaiUmMultiplicacao(questao.numeroA, questao.numeroB),
       casas: 0,
@@ -6152,25 +6208,26 @@ function itensFeedbackMultiplicacaoGuiada(estado, el) {
     )
     : montarModeloMultiplicacaoDificil(questao.numeroA, questao.numeroB);
   const fator = Math.abs(Math.trunc(Number(questao.numeroB) || 0)) % 10;
+  const casasLinhas = decimal ? modelo.casasDecimais : 0;
   const itens = [];
   const linhas = [
     {
-      nome: LINHAS_MULTIPLICACAO_DIFICIL.resultadoUnidade,
+      nome: 'resultadoUnidade',
       digitos: modelo.digitosUnidade,
       categoria: 'linhaParcial',
-      rotulo: 'a linha do produto pelas unidades',
+      rotulo: 'a 1ª linha parcial (produto pela unidade)',
     },
     {
-      nome: LINHAS_MULTIPLICACAO_DIFICIL.resultadoDezena,
+      nome: 'resultadoDezena',
       digitos: modelo.digitosDezena,
       categoria: 'linhaParcial',
-      rotulo: 'a linha do produto pelas dezenas',
+      rotulo: 'a 2ª linha parcial (produto pela dezena)',
     },
     {
-      nome: LINHAS_MULTIPLICACAO_DIFICIL.resultadoSoma,
+      nome: 'resultadoSoma',
       digitos: modelo.digitosSoma,
       categoria: 'resultado',
-      rotulo: 'a soma final',
+      rotulo: 'o resultado final (soma das parcelas)',
     },
   ];
 
@@ -6182,7 +6239,7 @@ function itensFeedbackMultiplicacaoGuiada(estado, el) {
       itens.push({
         chave: linha.nome + ':' + coluna,
         categoria: linha.categoria,
-        rotulo: linha.rotulo,
+        rotulo: linha.rotulo + ', ' + emCasaConferencia(coluna, casasLinhas),
         valor: campo.value,
         esperado: linha.digitos[coluna] ?? 0,
         casas: 0,
@@ -6198,13 +6255,19 @@ function itensFeedbackMultiplicacaoGuiada(estado, el) {
     carryDezena: modelo.carriesDezena,
     carrySoma: modelo.carriesSoma,
   };
+  const rotulosCarry = {
+    carryUnidade: "o 'vai um' da multiplicação pela unidade",
+    carryDezena: "o 'vai um' da multiplicação pela dezena",
+    carrySoma: "o 'vai um' da soma das parcelas",
+  };
   el.conta.querySelectorAll('.caixa-vai-um[data-linha][data-coluna]').forEach((campo) => {
     const coluna = Number(campo.dataset.coluna);
     const nomeLinha = campo.dataset.linha;
     itens.push({
       chave: 'vaiUm:' + nomeLinha + ':' + coluna,
       categoria: 'vaiUm',
-      rotulo: "o 'vai um' da multiplicação",
+      rotulo: (rotulosCarry[nomeLinha] ?? "o 'vai um' da multiplicação")
+        + ', ' + emCasaConferencia(coluna, casasLinhas),
       valor: campo.value,
       esperado: (carries[nomeLinha] ?? {})[coluna] ?? 0,
       casas: 0,
@@ -6384,14 +6447,14 @@ function itensFeedbackFracao(estado, el) {
       '.fracao-campo-numerador',
       'numerador',
       'numerador',
-      'o numerador',
+      'o numerador final',
       numerador,
     );
     adicionar(
       '.fracao-campo-denominador',
       'denominador',
       'denominador',
-      'o denominador',
+      'o denominador final',
       Number(questao.denominador),
     );
     return itens;
@@ -6401,7 +6464,7 @@ function itensFeedbackFracao(estado, el) {
     '.fracao-campo-comum',
     'comum',
     'mmc',
-    'o denominador comum',
+    'o MMC (denominador comum)',
     denominadorComumFracoes(questao),
   );
 
@@ -6475,14 +6538,14 @@ function itensFeedbackFracao(estado, el) {
     '.fracao-campo-numerador',
     'numerador',
     'numerador',
-    'o numerador',
+    'o numerador final',
     equivalentes.numeradorSoma,
   );
   adicionar(
     '.fracao-campo-denominador',
     'denominador',
     'denominador',
-    'o denominador',
+    'o denominador final',
     equivalentes.denominadorComum,
   );
   return itens;
@@ -6556,6 +6619,7 @@ function exibirFeedbackConferencia(el, diagnostico) {
   if (mensagem && (diagnostico?.divergentes?.length ?? 0) > 0) {
     el.feedback.textContent = mensagem;
     el.feedback.hidden = false;
+    esconderDicaGeral(el);
     return;
   }
   esconderFeedbackConferencia(el);
@@ -7421,6 +7485,9 @@ if (typeof module !== 'undefined' && module.exports) {
     atualizarControles,
     podeIniciarQuestao,
     podeValidarResposta,
+    atualizarDica,
+    esconderDicaGeral,
+    mostrarDicaGeral,
     diagnosticarConferencia,
     aplicarDiagnosticoFeedback,
     limparDestaqueConferencia,
