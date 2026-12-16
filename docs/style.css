@@ -4351,6 +4351,12 @@ body[data-tema="laranja"] .apoio-mais {
   font-size: 0.92rem;
 }
 
+.tutor-btn-pronto {
+  background: #d9f3e2;
+  border-color: #2e8b57;
+  color: #145c35;
+}
+
 .tutor-status {
   margin: 0.65rem 0 0;
   font-size: 0.92rem;

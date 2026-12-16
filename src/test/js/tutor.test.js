@@ -224,8 +224,15 @@ test('criarNavegacaoTutorial navega sem sair dos limites', () => {
   assert.equal(navegacao.indice, 0);
 });
 
-test('botão Explicar por que errei só aparece após erro e não durante acerto', () => {
+test('botões do tutor ficam clicáveis e Explicar destaca quando há erro', () => {
   const el = criarElementos();
+  el.btnExplicarErro.classList = {
+    classes: new Set(),
+    toggle(nome, ativo) {
+      if (ativo) this.classes.add(nome);
+      else this.classes.delete(nome);
+    },
+  };
   const estado = {
     questao: questaoSoma(),
     carregando: false,
@@ -237,20 +244,46 @@ test('botão Explicar por que errei só aparece após erro e não durante acerto
   };
 
   app.atualizarBotoesTutor(estado, el);
-  assert.equal(el.btnExplicarErro.hidden, true);
-  assert.equal(el.btnExplicarErro.disabled, true);
+  assert.equal(el.btnExplicarErro.hidden, false);
+  assert.equal(el.btnExplicarErro.disabled, false);
+  assert.equal(el.btnTutorial.disabled, false);
+  assert.match(el.btnExplicarErro.title, /Conferir resposta/);
+  assert.equal(el.btnExplicarErro.classList.classes.has('tutor-btn-pronto'), false);
 
   estado.podeExplicarErro = true;
   app.atualizarBotoesTutor(estado, el);
-  assert.equal(el.btnExplicarErro.hidden, false);
   assert.equal(el.btnExplicarErro.disabled, false);
+  assert.equal(el.btnExplicarErro.classList.classes.has('tutor-btn-pronto'), true);
+  assert.match(el.btnExplicarErro.title, /Explicar o erro/);
 
   estado.questaoRespondida = true;
   app.atualizarBotoesTutor(estado, el);
-  assert.equal(el.btnExplicarErro.hidden, true);
+  assert.equal(el.btnExplicarErro.classList.classes.has('tutor-btn-pronto'), false);
+
+  estado.tutorCarregando = true;
+  app.atualizarBotoesTutor(estado, el);
+  assert.equal(el.btnExplicarErro.disabled, true);
+  assert.equal(el.btnTutorial.disabled, true);
 });
 
-test('pedirAjudaTutor não chama o servidor antes de um erro', async () => {
+test('botões do tutor continuam clicáveis sem questão para orientar o aluno', () => {
+  const el = criarElementos();
+  const estado = {
+    questao: null,
+    carregando: false,
+    validando: false,
+    tutorCarregando: false,
+    tutorNavegacao: null,
+  };
+
+  app.atualizarBotoesTutor(estado, el);
+  assert.equal(el.btnExplicarErro.hidden, false);
+  assert.equal(el.btnExplicarErro.disabled, false);
+  assert.equal(el.btnTutorial.disabled, false);
+  assert.match(el.btnTutorial.title, /Carregue uma questão/);
+});
+
+test('pedirAjudaTutor orienta o aluno e não chama o servidor antes de um erro', async () => {
   const el = criarElementos();
   const estado = {
     questao: questaoSoma(),
@@ -271,6 +304,33 @@ test('pedirAjudaTutor não chama o servidor antes de um erro', async () => {
 
   assert.equal(resposta, null);
   assert.equal(chamadas, 0);
+  assert.match(el.tutorStatus.textContent, /Conferir resposta/);
+  assert.equal(el.tutorStatus.hidden, false);
+});
+
+test('pedirAjudaTutor explica que é preciso carregar uma questão antes de usar', async () => {
+  const el = criarElementos();
+  const estado = {
+    questao: null,
+    carregando: false,
+    validando: false,
+    tutorCarregando: false,
+    tutorNavegacao: null,
+  };
+  let chamadas = 0;
+
+  const resposta = await app.pedirAjudaTutor(estado, el, 'TUTORIAL', {
+    fetch: async () => {
+      chamadas += 1;
+      return respostaFalsa({});
+    },
+  });
+
+  assert.equal(resposta, null);
+  assert.equal(chamadas, 0);
+  assert.match(el.tutorStatus.textContent, /Carregue uma questão primeiro/);
+  assert.match(el.tutorStatus.textContent, /spring-boot:run/);
+  assert.equal(el.tutorStatus.hidden, false);
 });
 
 test('ativo Explicar por que errei envia o diagnóstico e mostra a explicação', async () => {
@@ -436,7 +496,8 @@ test('reiniciarTutor esconde o botão de erro e limpa o conteúdo ao trocar de q
   assert.equal(estado.ultimoDiagnostico, null);
   assert.equal(estado.tutorNavegacao, null);
   assert.equal(estado.tutorPedido, 4);
-  assert.equal(el.btnExplicarErro.hidden, true);
+  assert.equal(el.btnExplicarErro.hidden, false);
+  assert.equal(el.btnExplicarErro.disabled, false);
   assert.equal(el.tutorConteudo.hidden, true);
   assert.equal(el.tutorStatus.hidden, true);
 });
@@ -466,7 +527,8 @@ test('index.html e docs expõem o painel do tutor sem chaves de API', () => {
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `index.html deve ter #${id}`);
   }
-  assert.match(html, /id="btn-explicar-erro"[^>]*hidden/);
+  assert.doesNotMatch(html, /id="btn-explicar-erro"[^>]*hidden/);
+  assert.doesNotMatch(html, /id="btn-tutorial"[^>]*disabled/);
   const scripts = [...html.matchAll(/<script\s+src="([^"]+)"/g)]
     .map((match) => match[1].split('?')[0]);
   assert.ok(scripts.indexOf('tutor.js') >= 0);

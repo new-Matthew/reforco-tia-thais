@@ -6698,26 +6698,32 @@ function atualizarBotoesTutor(estado, el) {
   if (!el) {
     return;
   }
-  const ocupado = Boolean(
-    estado?.carregando || estado?.validando || estado?.tutorCarregando,
-  );
+  const ocupado = Boolean(estado?.carregando || estado?.validando);
+  const tutorOcupado = Boolean(estado?.tutorCarregando);
   const temQuestao = Boolean(estado?.questao);
+  const explicacaoPronta = Boolean(estado?.podeExplicarErro)
+    && temQuestao
+    && !estado?.questaoRespondida;
   if (el.btnExplicarErro) {
-    const mostrar = Boolean(estado?.podeExplicarErro)
-      && temQuestao
-      && !estado?.questaoRespondida;
-    el.btnExplicarErro.hidden = !mostrar;
-    el.btnExplicarErro.disabled = ocupado || !mostrar;
+    el.btnExplicarErro.hidden = false;
+    el.btnExplicarErro.disabled = tutorOcupado;
+    el.btnExplicarErro.classList?.toggle?.('tutor-btn-pronto', explicacaoPronta);
+    el.btnExplicarErro.title = explicacaoPronta
+      ? 'Explicar o erro da última conferência'
+      : 'Responda e clique em Conferir resposta para liberar';
   }
   if (el.btnTutorial) {
-    el.btnTutorial.disabled = ocupado || !temQuestao;
+    el.btnTutorial.disabled = tutorOcupado;
+    el.btnTutorial.title = temQuestao
+      ? 'Ver passo a passo desta questão'
+      : 'Carregue uma questão para montar o tutorial';
   }
   const navegacao = estado?.tutorNavegacao;
   if (el.tutorAnterior) {
-    el.tutorAnterior.disabled = ocupado || !navegacao?.temAnterior?.();
+    el.tutorAnterior.disabled = tutorOcupado || !navegacao?.temAnterior?.();
   }
   if (el.tutorProximo) {
-    el.tutorProximo.disabled = ocupado || !navegacao?.temProximo?.();
+    el.tutorProximo.disabled = tutorOcupado || !navegacao?.temProximo?.();
   }
 }
 
@@ -6831,14 +6837,35 @@ function aplicarRespostaTutor(estado, el, modo, dados, requisicao) {
 }
 
 async function pedirAjudaTutor(estado, el, modo, opcoes = {}) {
-  if (!estado || !estado.questao || estado.carregando || estado.validando
-    || estado.tutorCarregando) {
+  if (!estado) {
     return null;
   }
   const modoNormalizado = modo === TUTOR_MODO_TUTORIAL
     ? TUTOR_MODO_TUTORIAL
     : TUTOR_MODO_EXPLICAR_ERRO;
-  if (modoNormalizado === TUTOR_MODO_EXPLICAR_ERRO && !estado.podeExplicarErro) {
+  if (!estado.questao) {
+    mostrarStatusTutor(
+      el,
+      'Carregue uma questão primeiro. Se ela não aparecer, verifique se o servidor está rodando em ./mvnw spring-boot:run.',
+    );
+    return null;
+  }
+  if (estado.carregando || estado.validando) {
+    mostrarStatusTutor(
+      el,
+      'Aguarde a questão carregar ou a conferência terminar para eu ajudar.',
+    );
+    return null;
+  }
+  if (estado.tutorCarregando) {
+    return null;
+  }
+  if (modoNormalizado === TUTOR_MODO_EXPLICAR_ERRO
+    && (!estado.podeExplicarErro || estado.questaoRespondida)) {
+    mostrarStatusTutor(
+      el,
+      'Responda e clique em "Conferir resposta". Se houver erro, eu explico o que houve.',
+    );
     return null;
   }
 
