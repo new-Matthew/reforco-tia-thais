@@ -252,6 +252,20 @@ const {
   rotuloResultado: rotuloConferenciaResultado,
 } = FeedbackConferencia;
 
+const Tutor = (typeof module !== 'undefined' && module.exports)
+  ? require('./tutor.js')
+  : window.Tutor;
+
+const {
+  MODO_EXPLICAR_ERRO: TUTOR_MODO_EXPLICAR_ERRO,
+  MODO_TUTORIAL: TUTOR_MODO_TUTORIAL,
+  criarNavegacaoTutorial,
+  montarRequisicaoTutor,
+  normalizarRespostaTutor,
+  respostaFallbackTutor,
+  resolverUrlTutor,
+} = Tutor;
+
 const Progressao = (typeof module !== 'undefined' && module.exports)
   ? require('./progressao.js')
   : window.Progressao;
@@ -547,6 +561,17 @@ function iniciarInterface() {
     modalPontos: document.getElementById('modal-pontos'),
     modalProxima: document.getElementById('modal-proxima'),
     modalFechar: document.getElementById('modal-fechar'),
+    tutorPainel: document.getElementById('tutor-painel'),
+    btnExplicarErro: document.getElementById('btn-explicar-erro'),
+    btnTutorial: document.getElementById('btn-tutorial'),
+    tutorStatus: document.getElementById('tutor-status'),
+    tutorConteudo: document.getElementById('tutor-conteudo'),
+    tutorExplicacao: document.getElementById('tutor-explicacao'),
+    tutorPassos: document.getElementById('tutor-passos'),
+    tutorPassoTexto: document.getElementById('tutor-passo-texto'),
+    tutorPassoIndicador: document.getElementById('tutor-passo-indicador'),
+    tutorAnterior: document.getElementById('tutor-passos-anterior'),
+    tutorProximo: document.getElementById('tutor-passos-proximo'),
   };
 
   const estado = {
@@ -574,6 +599,11 @@ function iniciarInterface() {
     divisaoDecimal: null,
     dicaProgressiva: null,
     avisoServidor: criarAvisoServidor(el),
+    podeExplicarErro: false,
+    ultimoDiagnostico: null,
+    tutorCarregando: false,
+    tutorNavegacao: null,
+    tutorPedido: 0,
   };
 
   estado.dicaProgressiva = criarDicaProgressiva({
@@ -638,6 +668,24 @@ function iniciarInterface() {
   if (el.btnDica) {
     el.btnDica.addEventListener('click', () => mostrarDicaGeral(estado, el));
   }
+
+  if (el.btnExplicarErro) {
+    el.btnExplicarErro.addEventListener('click', () => {
+      pedirAjudaTutor(estado, el, TUTOR_MODO_EXPLICAR_ERRO);
+    });
+  }
+  if (el.btnTutorial) {
+    el.btnTutorial.addEventListener('click', () => {
+      pedirAjudaTutor(estado, el, TUTOR_MODO_TUTORIAL);
+    });
+  }
+  if (el.tutorAnterior) {
+    el.tutorAnterior.addEventListener('click', () => navegarTutorial(estado, el, -1));
+  }
+  if (el.tutorProximo) {
+    el.tutorProximo.addEventListener('click', () => navegarTutorial(estado, el, 1));
+  }
+  atualizarBotoesTutor(estado, el);
 
   const reiniciarDica = () => {
     if (estado.questao) {
@@ -792,6 +840,7 @@ function atualizarControles(estado, el) {
       controle.disabled = desabilitarResposta;
     });
   }
+  atualizarBotoesTutor(estado, el);
 }
 
 function atualizarNomeJogador(estado, el) {
@@ -852,6 +901,7 @@ async function carregarQuestao(estado, el) {
   estado.avaliacaoAplicada = false;
   estado.pontosRegistrados = 0;
   esconderFeedbackConferencia(el);
+  reiniciarTutor(estado, el);
   const pedido = estado.pedido + 1;
   estado.pedido = pedido;
   atualizarControles(estado, el);
@@ -6644,6 +6694,211 @@ function limparDestaqueConferencia(campo, el) {
   return removeu;
 }
 
+function atualizarBotoesTutor(estado, el) {
+  if (!el) {
+    return;
+  }
+  const ocupado = Boolean(
+    estado?.carregando || estado?.validando || estado?.tutorCarregando,
+  );
+  const temQuestao = Boolean(estado?.questao);
+  if (el.btnExplicarErro) {
+    const mostrar = Boolean(estado?.podeExplicarErro)
+      && temQuestao
+      && !estado?.questaoRespondida;
+    el.btnExplicarErro.hidden = !mostrar;
+    el.btnExplicarErro.disabled = ocupado || !mostrar;
+  }
+  if (el.btnTutorial) {
+    el.btnTutorial.disabled = ocupado || !temQuestao;
+  }
+  const navegacao = estado?.tutorNavegacao;
+  if (el.tutorAnterior) {
+    el.tutorAnterior.disabled = ocupado || !navegacao?.temAnterior?.();
+  }
+  if (el.tutorProximo) {
+    el.tutorProximo.disabled = ocupado || !navegacao?.temProximo?.();
+  }
+}
+
+function esconderConteudoTutor(el) {
+  if (el?.tutorConteudo) {
+    el.tutorConteudo.hidden = true;
+  }
+  if (el?.tutorExplicacao) {
+    el.tutorExplicacao.textContent = '';
+    el.tutorExplicacao.hidden = true;
+  }
+  if (el?.tutorPassos) {
+    el.tutorPassos.hidden = true;
+  }
+  if (el?.tutorPassoTexto) {
+    el.tutorPassoTexto.textContent = '';
+  }
+  if (el?.tutorPassoIndicador) {
+    el.tutorPassoIndicador.textContent = '';
+  }
+}
+
+function limparConteudoTutor(el) {
+  esconderConteudoTutor(el);
+  if (el?.tutorStatus) {
+    el.tutorStatus.textContent = '';
+    el.tutorStatus.hidden = true;
+  }
+}
+
+function reiniciarTutor(estado, el) {
+  if (estado) {
+    estado.podeExplicarErro = false;
+    estado.ultimoDiagnostico = null;
+    estado.tutorCarregando = false;
+    estado.tutorNavegacao = null;
+    estado.tutorPedido = (Number(estado.tutorPedido) || 0) + 1;
+  }
+  limparConteudoTutor(el);
+  atualizarBotoesTutor(estado, el);
+}
+
+function mostrarStatusTutor(el, mensagem) {
+  if (!el?.tutorStatus) {
+    return;
+  }
+  el.tutorStatus.textContent = mensagem;
+  el.tutorStatus.hidden = !mensagem;
+}
+
+function renderizarPassoTutorial(estado, el) {
+  const navegacao = estado?.tutorNavegacao;
+  if (!navegacao) {
+    return '';
+  }
+  const atual = navegacao.atual();
+  if (el?.tutorPassoTexto) {
+    el.tutorPassoTexto.textContent = atual;
+  }
+  if (el?.tutorPassoIndicador) {
+    const posicao = navegacao.posicao();
+    el.tutorPassoIndicador.textContent = 'Passo '
+      + posicao.atual + ' de ' + posicao.total;
+  }
+  atualizarBotoesTutor(estado, el);
+  return atual;
+}
+
+function navegarTutorial(estado, el, direcao) {
+  const navegacao = estado?.tutorNavegacao;
+  if (!navegacao) {
+    return '';
+  }
+  if (direcao < 0) {
+    navegacao.anterior();
+  } else if (direcao > 0) {
+    navegacao.proximo();
+  }
+  return renderizarPassoTutorial(estado, el);
+}
+
+function aplicarRespostaTutor(estado, el, modo, dados, requisicao) {
+  const resposta = normalizarRespostaTutor(dados, requisicao, modo);
+  if (!el) {
+    return resposta;
+  }
+  esconderConteudoTutor(el);
+  if (resposta.modo === TUTOR_MODO_TUTORIAL) {
+    estado.tutorNavegacao = criarNavegacaoTutorial(resposta.passos);
+    if (el.tutorPassos) {
+      el.tutorPassos.hidden = false;
+    }
+    renderizarPassoTutorial(estado, el);
+  } else {
+    estado.tutorNavegacao = null;
+    if (el.tutorExplicacao) {
+      el.tutorExplicacao.textContent = resposta.explicacao;
+      el.tutorExplicacao.hidden = false;
+    }
+  }
+  if (el.tutorConteudo) {
+    el.tutorConteudo.hidden = false;
+  }
+  if (resposta.fallback) {
+    mostrarStatusTutor(el, 'Usei uma explicação local para ajudar você agora.');
+  } else {
+    mostrarStatusTutor(el, '');
+  }
+  atualizarBotoesTutor(estado, el);
+  return resposta;
+}
+
+async function pedirAjudaTutor(estado, el, modo, opcoes = {}) {
+  if (!estado || !estado.questao || estado.carregando || estado.validando
+    || estado.tutorCarregando) {
+    return null;
+  }
+  const modoNormalizado = modo === TUTOR_MODO_TUTORIAL
+    ? TUTOR_MODO_TUTORIAL
+    : TUTOR_MODO_EXPLICAR_ERRO;
+  if (modoNormalizado === TUTOR_MODO_EXPLICAR_ERRO && !estado.podeExplicarErro) {
+    return null;
+  }
+
+  const diagnostico = estado.ultimoDiagnostico ?? diagnosticarConferencia(estado, el);
+  let requisicao;
+  try {
+    requisicao = montarRequisicaoTutor(estado.questao, diagnostico, modoNormalizado);
+  } catch (erro) {
+    mostrarStatusTutor(el, 'Não consegui montar o pedido do tutor agora.');
+    return null;
+  }
+
+  const pedido = (Number(estado.tutorPedido) || 0) + 1;
+  estado.tutorPedido = pedido;
+  estado.tutorCarregando = true;
+  estado.tutorNavegacao = null;
+  atualizarBotoesTutor(estado, el);
+  mostrarStatusTutor(
+    el,
+    modoNormalizado === TUTOR_MODO_TUTORIAL
+      ? 'Montando o tutorial didático...'
+      : 'Pensando em uma explicação...',
+  );
+  esconderConteudoTutor(el);
+
+  const buscar = typeof opcoes.fetch === 'function'
+    ? opcoes.fetch
+    : (typeof fetch === 'function' ? fetch : null);
+
+  try {
+    if (!buscar) {
+      throw new Error('fetch indisponível');
+    }
+    const resposta = await buscar(resolverUrlTutor(API_BASE), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requisicao),
+    });
+    if (!resposta || !resposta.ok) {
+      throw new Error('O servidor respondeu ' + (resposta?.status ?? 'sem resposta'));
+    }
+    const dados = await resposta.json();
+    if (pedido !== estado.tutorPedido) {
+      return null;
+    }
+    return aplicarRespostaTutor(estado, el, modoNormalizado, dados, requisicao);
+  } catch (erro) {
+    console.warn('Bot tutor indisponível; usando explicação local.', erro);
+    if (pedido !== estado.tutorPedido) {
+      return null;
+    }
+    return aplicarRespostaTutor(estado, el, modoNormalizado, null, requisicao);
+  } finally {
+    if (pedido === estado.tutorPedido) {
+      estado.tutorCarregando = false;
+      atualizarBotoesTutor(estado, el);
+    }
+  }
+}
+
 async function validarResposta(estado, el) {
   if (!podeValidarResposta(estado)) {
     return;
@@ -6993,9 +7248,14 @@ async function validarResposta(estado, el) {
       estado.dicaProgressiva?.parar();
       limparCamposFeedback(el);
       esconderFeedbackConferencia(el);
+      estado.podeExplicarErro = false;
+      estado.ultimoDiagnostico = null;
+      limparConteudoTutor(el);
       abrirFeedback(el, dados, resolucao, estado.jogador);
     } else {
       estado.questaoRespondida = false;
+      estado.podeExplicarErro = true;
+      estado.ultimoDiagnostico = diagnostico;
       if (!estado.avaliacaoAplicada) {
         atualizarPlacar(estado, el, dados);
         estado.pontosRegistrados = Number(dados.pontosGanhos) || 0;
@@ -7270,6 +7530,7 @@ if (typeof module !== 'undefined' && module.exports) {
     ...Fracao,
     ...Progressao,
     ...FeedbackConferencia,
+    ...Tutor,
     TEMAS_POR_OPERACAO,
     TEMA_OPERACAO_PADRAO,
     temaDaOperacao,
@@ -7491,6 +7752,11 @@ if (typeof module !== 'undefined' && module.exports) {
     diagnosticarConferencia,
     aplicarDiagnosticoFeedback,
     limparDestaqueConferencia,
+    atualizarBotoesTutor,
+    navegarTutorial,
+    aplicarRespostaTutor,
+    pedirAjudaTutor,
+    reiniciarTutor,
     normalizarNomeJogador,
     nomeJogadorValido,
     lerNomeJogador,

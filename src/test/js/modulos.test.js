@@ -45,6 +45,11 @@ const MODULOS = [
     global: 'FeedbackConferencia',
     amostra: ['diagnosticar', 'montarMensagem', 'valoresIguais', 'limparDestaque'],
   },
+  {
+    arquivo: 'tutor.js',
+    global: 'Tutor',
+    amostra: ['montarRequisicaoTutor', 'normalizarRespostaTutor', 'criarNavegacaoTutorial', 'resolverUrlTutor'],
+  },
 ];
 
 function scriptsDe(html) {
@@ -96,6 +101,8 @@ test('o index.html carrega os módulos na ordem de dependência antes do app.js'
   assert.ok(posicao('divisao.js') < posicao('adicao-subtracao.js'));
   assert.ok(posicao('adicao-subtracao.js') < posicao('progressao.js'));
   assert.ok(posicao('miniplayer.js') < posicao('app.js'));
+  assert.ok(posicao('feedback-conferencia.js') < posicao('tutor.js'));
+  assert.ok(posicao('tutor.js') < posicao('app.js'));
   for (const modulo of MODULOS) {
     assert.ok(posicao(modulo.arquivo) < posicao('app.js'));
   }
@@ -120,6 +127,7 @@ test('docs mantém cópias idênticas dos arquivos estáticos', () => {
     'dica-progressiva.js',
     'miniplayer.js',
     'feedback-conferencia.js',
+    'tutor.js',
     'index.html',
     'style.css',
   ];
@@ -146,4 +154,5 @@ test('os módulos funcionam no navegador sem require, respeitando a ordem do HTM
   );
   assert.equal(typeof janela.Multiplicacao.montarModeloMultiplicacaoDificil, 'function');
   assert.equal(janela.Progressao.niveisDificuldade('MULTIPLICACAO').includes('MEDIO'), true);
+  assert.equal(janela.Tutor.resolverUrlTutor('/api/jogo'), '/api/tutor/explicar');
 });

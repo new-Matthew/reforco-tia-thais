@@ -127,6 +127,32 @@
        aria-live="polite" hidden></p>
 
     <p id="dica" class="dica" aria-live="polite"></p>
+
+    <section id="tutor-painel" class="tutor-painel" aria-label="Bot tutor">
+      <div class="tutor-cabecalho">
+        <strong class="tutor-titulo">🤖 Bot tutor</strong>
+        <div class="tutor-acoes">
+          <button type="button" id="btn-explicar-erro" class="btn btn-secundario tutor-btn"
+                  hidden>Explicar por que errei</button>
+          <button type="button" id="btn-tutorial" class="btn btn-secundario tutor-btn"
+                  disabled>Tutorial didático</button>
+        </div>
+      </div>
+      <p id="tutor-status" class="tutor-status" role="status" aria-live="polite" hidden></p>
+      <div id="tutor-conteudo" class="tutor-conteudo" hidden>
+        <p id="tutor-explicacao" class="tutor-explicacao" hidden></p>
+        <div id="tutor-passos" class="tutor-passos" hidden>
+          <p id="tutor-passo-texto" class="tutor-passo-texto"></p>
+          <div class="tutor-navegacao">
+            <button type="button" id="tutor-passos-anterior" class="btn btn-secundario tutor-nav"
+                    disabled>← Anterior</button>
+            <span id="tutor-passo-indicador" class="tutor-indicador" aria-live="polite"></span>
+            <button type="button" id="tutor-passos-proximo" class="btn btn-secundario tutor-nav"
+                    disabled>Próximo →</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <aside id="miniplayer" class="miniplayer" aria-label="Música de fundo">
@@ -221,6 +247,7 @@
   <script src="dica-progressiva.js"></script>
   <script src="miniplayer.js?v=20261208-3"></script>
   <script src="feedback-conferencia.js?v=20261209-1"></script>
-  <script src="app.js?v=20261209-2"></script>
+  <script src="tutor.js?v=20261216-1"></script>
+  <script src="app.js?v=20261216-1"></script>
 </body>
 </html>

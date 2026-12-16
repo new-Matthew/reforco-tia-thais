@@ -21,6 +21,7 @@ Jogo educativo de adição, subtração, multiplicação, divisão e frações p
 - Placar, sequência de acertos e barra de progresso.
 - Subida automática de nível após cinco acertos seguidos.
 - Mini-player de música de fundo recolhido por padrão, com link de vídeo ou playlist do YouTube, play/pause, volume, mudo e próxima faixa sem interromper o desafio atual.
+- Bot tutor pedagógico: após um erro, o botão **Explicar por que errei** pede ao OpenRouter uma explicação sobre os campos divergentes; o botão **Tutorial didático** monta um passo a passo navegável (2 a 4 passos) sem recarregar a lousa. Se o OpenRouter estiver sem chave ou responder 429/5xx/timeout, o jogo usa uma explicação local de apoio sem revelar a resposta final.
 - Interface responsiva com a identidade visual da marca.
 
 ## Tecnologias
@@ -38,6 +39,15 @@ Jogo educativo de adição, subtração, multiplicação, divisão e frações p
 ```
 
 Acesse: http://localhost:8080
+
+O bot tutor usa a API do OpenRouter no backend. Defina a chave apenas no ambiente do servidor, nunca em arquivos estáticos ou no Git:
+
+```bash
+export OPENROUTER_API_KEY="sua-chave"
+./mvnw spring-boot:run
+```
+
+Configurações opcionais: `OPENROUTER_API_URL` (padrão `https://openrouter.ai/api/v1/chat/completions`), `OPENROUTER_MODEL` (padrão `openrouter/free`), `OPENROUTER_HTTP_REFERER`, `OPENROUTER_X_TITLE`, `OPENROUTER_TIMEOUT_SECONDS` (padrão `12`) e `TUTOR_MAX_PAYLOAD_BYTES` (padrão `16384`). Endpoint: `POST /api/tutor/explicar`.
 
 Para gerar e executar o pacote:
 
@@ -71,6 +81,8 @@ node --test src/test/js/*.test.js
   - `lousa-foco.js`: foco, navegação por digitação e teclado.
   - `dica-progressiva.js`: destaque gradual das dicas.
   - `miniplayer.js`: player de música de fundo integrado ao YouTube.
+  - `feedback-conferencia.js`: diagnóstico dos campos divergentes na conferência.
+  - `tutor.js`: payload do tutor, fallback local e navegação do tutorial.
 - `docs`: cópia estática publicada, sincronizada com `src/main/resources/static`.
 - `src/test/java`: testes do backend.
 - `src/test/js`: testes das funções do frontend.

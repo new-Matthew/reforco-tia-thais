@@ -4313,3 +4313,93 @@ body[data-tema="laranja"] .apoio-mais {
   color: #7a2f1f !important;
   animation: none !important;
 }
+
+/* ------------------- Bot tutor pedagógico ---------------------------------- */
+
+.tutor-painel {
+  max-width: 46rem;
+  margin: 0.9rem auto 0;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  border: 2px solid #b9d8f4;
+  background: #f2f9ff;
+  color: #173a5e;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+}
+
+.tutor-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tutor-titulo {
+  font-size: 1.02rem;
+}
+
+.tutor-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tutor-btn,
+.tutor-nav {
+  padding: 0.5rem 0.85rem;
+  font-size: 0.92rem;
+}
+
+.tutor-status {
+  margin: 0.65rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #2f5f8f;
+}
+
+.tutor-conteudo {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(47, 95, 143, 0.2);
+}
+
+.tutor-explicacao,
+.tutor-passo-texto {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.tutor-navegacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.tutor-indicador {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #2f5f8f;
+}
+
+@media (max-width: 520px) {
+  .tutor-cabecalho {
+    align-items: stretch;
+  }
+
+  .tutor-acoes,
+  .tutor-navegacao {
+    width: 100%;
+  }
+
+  .tutor-btn,
+  .tutor-nav {
+    flex: 1 1 auto;
+  }
+}
